@@ -1,11 +1,14 @@
 # ColorJS-X
 
-**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。UI 组件库可选——默认用内置极简能力，需要时再接 [ColorUI-X](https://gitee.com/jianweie/ColorUI-X)。
+[简体中文](README.md) · [English](README.en.md)
+
+**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。默认使用内置基础样式，需要时可启用随包附带的 [ColorUI-X 组件库](https://gitee.com/jianweie/ColorUI-X)。
 
 > **内置 ColorUI-X 组件库**：本框架随包附带完整的 [ColorUI-X](https://www.colorui.cn) 组件库（`uni_modules/colorui-x/`，91 个组件 + 296 枚图标）。需要现成 UI 组件时直接启用即可，无需额外安装。组件库单独使用、单独维护，详见其官网 [www.colorui.cn](https://www.colorui.cn)。
 
 - 官网：https://www.colorjs.cn
-- 仓库：https://gitee.com/jianweie/ColorJS-X
+- 源码仓库：[Gitee](https://gitee.com/jianweie/ColorJS-X) · [GitHub](https://github.com/jianweie/ColorJS-X)
+- 版本：`0.1.1` · [npm 官方仓库](https://registry.npmjs.org/colorjs-x/0.1.1)
 
 ## 能帮你省掉什么
 
@@ -15,18 +18,24 @@
 - **路由守卫**：受保护页未登录自动拦到登录页，登录后回到原目标。
 - **发布前检查**：一条命令跑发布门禁，防止拿模拟配置发出去。
 
-## 快速开始
+## 安装与运行
 
-1. 把本仓库根目录导入 HBuilderX（项目类型是 uni-app x）。
-2. 在仓库根跑自检：
+### 通过 npm 安装
+
+在一个空的下载目录中运行以下命令。需要 Node.js 和 npm（包管理工具）。
 
 ```bash
-npm install
-npm run check:config
-npm run test:all
+npm install colorjs-x@0.1.1 --registry=https://registry.npmjs.org/
+node -e "const fs = require('node:fs'); const target = '../my-colorjs-app'; if (fs.existsSync(target)) throw new Error('my-colorjs-app already exists'); fs.cpSync('node_modules/colorjs-x', target, { recursive: true })"
 ```
 
-3. 在 `config/app.uts` 选择配置变体（见下），然后运行到 Android 真机或微信开发者工具。
+1. 用 HBuilderX 导入下载目录旁边的 `my-colorjs-app/`。该目录下直接包含 `App.uvue`、`manifest.json` 和 `pages.json`。若同名目录已存在，命令会停止，请先选一个新的项目目录名。
+2. 在 `config/app.uts` 选择配置变体。首次试跑可以选 `account.uts` 或 `content.uts`，使用模拟数据。默认远端配置需要配置可用的后端。
+3. 运行到 Android 真机或微信开发者工具。项目已经附带可选的 ColorUI-X 组件。
+
+### 从源码安装
+
+从 [Gitee 发行版](https://gitee.com/jianweie/ColorJS-X/releases/tag/v0.1.1) 下载并解压源码，把包含 `manifest.json` 的仓库根目录导入 HBuilderX。配置与运行步骤同上。源码仓另提供测试和发布检查，见「本地检查」。
 
 ## 配置变体
 
@@ -78,7 +87,7 @@ uni_modules/   colorui-x 组件库（可选，可整目录删除）
 
 ## 本地检查
 
-在仓库根目录执行。`npm` 是 Node.js 的包管理工具。
+以下命令在**源码仓库根目录**执行。测试用例与发布检查脚本只随源码提供。
 
 ```bash
 npm install
@@ -103,4 +112,4 @@ npm run test:all
 
 ## 文档
 
-详细文档 `ColorJS-X-开发者手册.md` 与 `ColorJS-X-配置参考.md` 在 ColorUI 合并工作区的 `docs/` 中提供，本仓库只放代码，不重复放置。
+从[应用配置入口](config/app.uts)查看当前配置，从[接口目录说明](api/README.md)了解业务接口的组织方式。
