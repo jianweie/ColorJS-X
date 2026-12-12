@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="UTF-8" />
+		<script>
+			var coverSupport = 'CSS' in window && typeof CSS.supports === 'function' && (CSS.supports('top: env(a)') ||
+				CSS.supports('top: constant(a)'))
+			document.write(
+				'<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0' +
+				(coverSupport ? ', viewport-fit=cover' : '') + '" />')
+		</script>
+		<title></title>
+		<!-- 指向已有素材，避免浏览器回落请求 /favicon.ico 产生 404（台账 170）。
+		     路径必须相对：manifest 的 h5.router 是 base "./" + mode "hash"，演示站挂在 /demo/ 子路径下，
+		     写成 /static/... 会打到服务根，把一条 404 换成另一条。 -->
+		<link rel="icon" type="image/png" href="./static/logo.png" />
+		<!--preload-links-->
+		<!--app-context-->
+	</head>
+	<body>
+		<div id="app"><!--app-html--></div>
+		<script type="module" src="/main"></script>
+	</body>
+</html>

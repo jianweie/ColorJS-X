@@ -1,0 +1,93 @@
+
+/* ==================
+        暗色覆盖（23 条 = 3 文字 + 4 底 + 3 边框 + 1 阴影 + 12 浅色档）
+   12 个调色板色、白、grey/gray、6 条渐变保持不动：
+   它们主要作实心底 + 白字使用，翻转会破坏「白字压色底」的对比度，属刻意不改。
+ ==================== */
+
+.cu-theme-dark {
+	/* 原生 page 节点吃不到 CSS 变量，未自带底色的页面在暗色下会露白；
+	   暗色时由挂载类本身铺底色（亮色不声明，保持各页原有底色不变）。 */
+	background-color: var(--cu-bg-page);
+
+	--cu-text-main: #e6e6e6;
+	--cu-text-placeholder: #9aa0a6;
+	--cu-text-on-light: #b0b4b8;
+
+	--cu-bg-page: #121212;
+	--cu-bg-surface: #1e1e1e;
+	--cu-bg-control: #2a2a2a;
+	--cu-bg-skeleton: #242424;
+
+	--cu-border-light: #2a2a2a;
+	--cu-border-base: #3a3a3a;
+	--cu-border-dark: #4a4a4a;
+
+	--cu-shadow-color: rgba(0, 0, 0, 0.45);
+
+	--cu-bg-red-light: #3a1f1e;
+	--cu-bg-orange-light: #3a2a1a;
+	--cu-bg-yellow-light: #3a3416;
+	--cu-bg-olive-light: #2b3a1c;
+	--cu-bg-green-light: #1c3a22;
+	--cu-bg-cyan-light: #163a38;
+	--cu-bg-blue-light: #16304d;
+	--cu-bg-purple-light: #2a1f45;
+	--cu-bg-mauve-light: #33193a;
+	--cu-bg-pink-light: #3d1f32;
+	--cu-bg-brown-light: #33261f;
+	--cu-bg-grey-light: #262b2e;
+}
+
+/* ==================
+        品牌主色（默认 blue = 不挂类）
+   色值全部取自 token.scss 既有调色板，不新增发明色。
+   覆盖 --cu-color-blue 即覆盖全库主色：组件默认态、.bg-blue、.line-blue 一起跟随。
+ ==================== */
+
+.cu-brand-purple {
+	--cu-color-blue: #6739b6;
+	--cu-bg-blue-light: #e1d7f0;
+}
+
+.cu-brand-cyan {
+	--cu-color-blue: #1cbbb4;
+	--cu-bg-blue-light: #d2f1f0;
+}
+
+.cu-brand-green {
+	--cu-color-blue: #39b54a;
+	--cu-bg-blue-light: #d7f0db;
+}
+
+.cu-brand-orange {
+	--cu-color-blue: #f37b1d;
+	--cu-bg-blue-light: #fde6d2;
+}
+
+.cu-brand-pink {
+	--cu-color-blue: #e03997;
+	--cu-bg-blue-light: #f9d7ea;
+}
+
+/* 品牌 × 暗色：只把浅色底换成同色相暗底色，主色本身沿用上面的品牌值 */
+
+.cu-brand-purple-dark {
+	--cu-bg-blue-light: #2a1f45;
+}
+
+.cu-brand-cyan-dark {
+	--cu-bg-blue-light: #163a38;
+}
+
+.cu-brand-green-dark {
+	--cu-bg-blue-light: #1c3a22;
+}
+
+.cu-brand-orange-dark {
+	--cu-bg-blue-light: #3a2a1a;
+}
+
+.cu-brand-pink-dark {
+	--cu-bg-blue-light: #3d1f32;
+}

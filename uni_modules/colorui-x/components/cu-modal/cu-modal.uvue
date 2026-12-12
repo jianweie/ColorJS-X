@@ -1,0 +1,212 @@
+<template>
+	<cu-popup mode="center" :show="show" :zoom="zoom" :duration="duration" :closeOnClickOverlay="closeOnClickOverlay" :customStyle="popupStyle" @click="onClick">
+		<view class="cu-modal" :class="rootClass" :style="modalStyle">
+			<text v-if="title != ''" class="cu-modal__title">{{ title }}</text>
+			<view class="cu-modal__content" :class="contentClass">
+				<slot>
+					<text class="cu-modal__content__text">{{ content }}</text>
+				</slot>
+			</view>
+			<slot name="confirmButton">
+				<view class="cu-modal__line"></view>
+				<view class="cu-modal__button-group" :class="buttonGroupClass">
+					<view v-if="showCancelButton" class="cu-modal__button-group__wrapper" @tap="onCancel">
+						<text class="cu-modal__button-group__wrapper__text" :style="cancelTextStyle">{{ cancelLabel }}</text>
+					</view>
+					<view v-if="showConfirmButton && showCancelButton" class="cu-modal__button-divider"></view>
+					<view v-if="showConfirmButton" class="cu-modal__button-group__wrapper" @tap="onConfirm">
+						<text class="cu-modal__button-group__wrapper__text" :style="confirmTextStyle">{{ confirmLabel }}</text>
+					</view>
+				</view>
+			</slot>
+		</view>
+	</cu-popup>
+</template>
+
+<script setup lang="uts">
+	import CuPopup from '../cu-popup/cu-popup.uvue'
+	import { cuPropText } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 内容文字
+		content: { type: String, default: '' },
+		// 国际化解法：默认字面量不动，渲染时仍等于默认值就按当前语言取词条（store/locale.uts 的 cuPropText）
+		// 确认按钮文字
+		confirmText: { type: String, default: '确认' },
+		// 取消按钮文字
+		cancelText: { type: String, default: '取消' },
+		// 是否显示确认按钮
+		showConfirmButton: { type: Boolean, default: true },
+		// 是否显示取消按钮
+		showCancelButton: { type: Boolean, default: false },
+		// 确认按钮颜色
+		confirmColor: { type: String, default: '#2979ff' },
+		// 取消按钮颜色
+		cancelColor: { type: String, default: '#606266' },
+		// 按钮是否反向排列
+		buttonReverse: { type: Boolean, default: false },
+		// 缩放比例
+		zoom: { type: Boolean, default: true },
+		// 是否异步关闭
+		asyncClose: { type: Boolean, default: false },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: false },
+		// 负值顶部
+		negativeTop: { type: Number, default: 0 },
+		// 宽度
+		width: { type: String, default: '650rpx' },
+		// 确认按钮形状
+		confirmButtonShape: { type: String, default: '' },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 400 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['confirm', 'cancel', 'close'])
+
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	const modalStyle = computed((): string => {
+		return 'width:' + props.width + ';'
+	})
+
+	// 改挂到 cu-popup 的内容盒（cu-popup.uvue:5 的 customStyle 位）上做 margin-bottom：center 档父盒是全屏 flex + align-items:center，
+	const popupStyle = computed((): UTSJSONObject => {
+		if (props.negativeTop != 0) {
+			return { 'margin-bottom': (props.negativeTop * 4).toString() + 'rpx' }
+		}
+		return {}
+	})
+
+	const contentClass = computed((): string => {
+		if (props.title != '') { return 'cu-modal__content--with-title' }
+		return 'cu-modal__content--no-title'
+	})
+
+	const buttonGroupClass = computed((): string => {
+		if (props.buttonReverse) { return ' cu-modal__button-group--reverse' }
+		return ''
+	})
+
+	const confirmLabel = computed((): string => {
+		return cuPropText(props.confirmText, '确认', 'common.confirm')
+	})
+
+	const cancelLabel = computed((): string => {
+		return cuPropText(props.cancelText, '取消', 'common.cancel')
+	})
+
+	const cancelTextStyle = computed((): string => {
+		return 'color:' + props.cancelColor + ';'
+	})
+
+	const confirmTextStyle = computed((): string => {
+		return 'color:' + props.confirmColor + ';'
+	})
+
+	function onConfirm() {
+		emit('confirm')
+	}
+
+	function onCancel() {
+		emit('cancel')
+	}
+
+	function onClick() {
+		if (props.closeOnClickOverlay) { emit('close') }
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-modal {
+		display: flex;
+		flex-direction: column;
+		border-radius: $cu-radius-md;
+		overflow: hidden;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-modal__title {
+		font-size: $cu-font-size-lg;
+		font-weight: bold;
+		color: $cu-text-placeholder;
+		text-align: center;
+		padding-top: $cu-space-xl;
+	}
+
+	.cu-modal__content {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		padding-left: $cu-space-xl;
+		padding-right: $cu-space-xl;
+		padding-bottom: $cu-space-xl;
+	}
+
+	.cu-modal__content--with-title {
+		padding-top: $cu-space-sm;
+	}
+
+	.cu-modal__content--no-title {
+		padding-top: $cu-space-xl;
+	}
+
+	.cu-modal__content__text {
+		flex: 1;
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-modal__line {
+		height: 1px;
+		background-color: $cu-border-light;
+	}
+
+	.cu-modal__button-divider {
+		width: 1px;
+		flex-shrink: 0;
+		background-color: $cu-border-light;
+	}
+
+	.cu-modal__button-group {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.cu-modal__button-group--reverse {
+		flex-direction: row-reverse;
+	}
+
+	.cu-modal__button-group__wrapper {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		justify-content: center;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+	}
+
+	.cu-modal__button-group__wrapper__text {
+		font-size: $cu-font-size-lg;
+		color: $cu-text-placeholder;
+		text-align: center;
+	}
+</style>

@@ -1,0 +1,44 @@
+import { AppConfig } from '../types/config.uts'
+
+export const accountConfig: AppConfig = {
+	project: {
+		id: 'account-starter',
+		name: '账户应用',
+		brand: { primaryColor: '#1677FF' }
+	},
+	env: 'dev',
+	network: {
+		transport: 'rest',
+		baseUrl: '',
+		timeout: 15000,
+		response: 'business-code',
+		responseMapping: null,
+		dataSource: 'mock'
+	},
+	auth: {
+		mode: 'bearer',
+		provider: 'mock',
+		storage: 'local',
+		loginPage: 'pages/auth/login/index',
+		password: null
+	},
+	router: {
+		publicPages: ['pages/index/index', 'pages/auth/login/index'],
+		protectedPages: ['pages/account/index']
+	},
+	features: {
+		pagination: false,
+		upload: false,
+		analytics: false
+	},
+	observability: {
+		level: 'debug',
+		reporter: 'console'
+	},
+	release: {
+		update: 'off'
+	},
+	ui: {
+		provider: 'builtin'
+	}
+}

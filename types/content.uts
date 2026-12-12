@@ -1,0 +1,4 @@
+export type ContentItem = {
+	title: string
+	summary: string
+}

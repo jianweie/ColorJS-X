@@ -1,0 +1,11 @@
+import { ApiResult } from '../types/api.uts'
+import { request } from '../utils/request.uts'
+
+export function getAccount(done: (name: string) => void, rejected: () => void): void {
+	request({ url: '/api/account/profile', method: 'GET', data: {}, header: {}, timeout: 0, auth: true }, (res: ApiResult) => {
+		const body = res.data as UTSJSONObject | null
+		const name = body?.getString('userName')
+		if (name == null || name.length == 0) { rejected(); return }
+		done(name)
+	}, () => { rejected() })
+}

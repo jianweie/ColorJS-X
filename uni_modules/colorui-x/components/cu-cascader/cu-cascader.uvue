@@ -1,0 +1,534 @@
+<template>
+	<view v-if="show" class="cu-cascader__mask" :style="maskStyle" @tap.stop="onMaskTap">
+		<view class="cu-cascader__panel" :class="rootClass" :style="[customStyle, panelStyle]" @tap.stop>
+			<view v-if="closeable" class="cu-cascader__close" hover-class="cu-cascader__close--hover" :hover-stay-time="150" @tap.stop="onCloseTap">
+				<text class="cu-cascader__close-icon">×</text>
+			</view>
+			<view class="cu-cascader__header" :class="{ 'cu-cascader__header--col': headerDirection == 'column' }">
+				<view v-for="(tab, i) in genTabsList" :key="i"
+					class="cu-cascader__tab" :class="{ 'cu-cascader__tab--active': i == tabsIndex }"
+					hover-class="cu-cascader__tab--hover" :hover-stay-time="150" @tap.stop="onTabTap(i)">
+					<text class="cu-cascader__tab-text" :class="{ 'cu-cascader__tab-text--active': i == tabsIndex }">{{ tab }}</text>
+				</view>
+			</view>
+			<view class="cu-cascader__columns" :class="{ 'cu-cascader__columns--one': optionsCols == 1 }">
+				<view v-for="(levelData, ci) in visibleLevels" :key="ci" class="cu-cascader__col" :class="{ 'cu-cascader__col--single': optionsCols == 1 }" :style="colStyle(ci)">
+					<scroll-view scroll-y="true" style="height:100%">
+						<view v-for="(item, idx) in levelData" :key="idx"
+							class="cu-cascader__cell"
+							:class="{ 'cu-cascader__cell--active': isActive(ci, idx) }"
+							hover-class="cu-cascader__cell--hover" :hover-stay-time="150"
+							@tap.stop="onLevelChange(tabsIndex + ci, idx)">
+							<text class="cu-cascader__label" :class="{ 'cu-cascader__label--active': isActive(ci, idx) }">{{ labelOf(item) }}</text>
+							<text v-if="isActive(ci, idx)" class="cu-cascader__check">✓</text>
+						</view>
+					</scroll-view>
+				</view>
+			</view>
+			<view class="cu-cascader__action">
+				<view class="cu-cascader__btn" hover-class="cu-cascader__btn--hover" :hover-stay-time="150" @tap.stop="onCancelTap">
+					<text class="cu-cascader__btn-text">{{ t('common.cancel') }}</text>
+				</view>
+				<view class="cu-cascader__btn cu-cascader__btn--primary" hover-class="cu-cascader__btn--hover" :hover-stay-time="150" @tap.stop="onConfirmTap">
+					<text class="cu-cascader__btn-text cu-cascader__btn-text--primary">{{ t('common.ok') }}</text>
+				</view>
+			</view>
+			<view class="cu-cascader__safe"></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuT } from '../../store/locale.uts'
+
+	// 模板不能直接调外部导入的函数（实测报「找不到名称 invoke」）⇒ 本地包一层别名
+	const t = (key: string): string => cuT(key)
+
+	// cu-cascader —— 多级联动选择器（自包含弹层，不依赖 cu-popup）
+	const props = defineProps({
+		// 通过 v-model:show 控制弹层显隐
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 级联数据（树形）；`type: Array` 为本仓数组类 props 的统一口径（先例 cu-picker.uvue:46、cu-upload.uvue:126），
+		// 数据
+		data: { type: Array, default: (): Array<any> => [] },
+		// 默认选中的值（数组，每级一个 value）
+		// 绑定值
+		modelValue: { type: Array, default: (): Array<any> => [] },
+		// 选项的值字段名
+		// 取值键名
+		valueKey: { type: String, default: 'value' },
+		// 选项的标签字段名
+		// 标签键名
+		labelKey: { type: String, default: 'label' },
+		// 选项的子级字段名
+		// 子节点键名
+		childrenKey: { type: String, default: 'children' },
+		// 是否允许点击遮罩关闭
+		// 点击遮罩是否可关闭
+		maskCloseAble: { type: Boolean, default: true },
+		// 层级
+		zIndex: { type: Number, default: 0 },
+		// 选到末级是否自动确认并关闭
+		// 是否自动关闭
+		autoClose: { type: Boolean, default: false },
+		// 头部方向：row 横排 / column 竖排
+		// 表头方向
+		headerDirection: { type: String, default: 'row' },
+		// 选项区域列数：1 或 2
+		// 选项列
+		optionsCols: { type: Number, default: 2 },
+		// 是否显示关闭图标
+		// 是否可关闭
+		closeable: { type: Boolean, default: true },
+		// 本件把 customStyle/customClass 落到内容根（面板），遮罩不带；url/linkType 声明未消费（选择器无跳转语义，不调 uni.navigateTo）
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['update:modelValue', 'update:show', 'change', 'confirm', 'cancel'])
+
+	// —— 内部状态（先于 computed / watch 声明）
+	const levelList = ref<Array<any>>([])            // 每一级的数据数组
+	const selectedValueIndexs = ref<Array<number>>([]) // 每一级选中的索引
+	const tabsIndex = ref<number>(0)                  // 当前所在级（列）
+	const confirmValues = ref<Array<any>>([])          // 最近一次确认/回显的值数组
+
+	// props 的两个数组契约声明为 `type: Array` ⇒ 读出来是 UTSArray<Any?>，既不能直接赋给 Array<any>、也不能当 Array<any> 形参
+	function dataRows(): Array<any> {
+		const out: Array<any> = []
+		const src = props.data
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (v != null) { out.push(v) }
+		}
+		return out
+	}
+	function modelVals(): Array<any> {
+		const out: Array<any> = []
+		const src = props.modelValue
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (v != null) { out.push(v) }
+		}
+		return out
+	}
+
+	// —— 纯工具函数（UTS 无函数提升）
+	// 契约口径：`any` 不能下标取字段（kotlin 会把 [key] 解析成 String.get ⇒ receiver type mismatch），
+	// 全部走 UTSJSONObject 访问器；形参写 `any | null` 因 v-for 元素静态类型是 Any?（先例 cu-picker.uvue:163-173、cu-calendar.uvue:490）
+	function textOf(v: any | null): string {
+		if (v == null) { return '' }
+		if (typeof v == 'string') { return v as string }
+		if (typeof v == 'number') { return (v as number).toString() }
+		if (typeof v == 'boolean') { return (v as boolean).toString() }
+		return '' + v
+	}
+
+	// 第 i 级的数据数组（越界/该级未生成 ⇒ 空数组，与异常表「空数据」同形）
+	function levelRows(i: number): Array<any> {
+		const out: Array<any> = []
+		if (i < 0 || i >= levelList.value.length) { return out }
+		const lv: any | null = levelList.value[i]
+		if (lv == null) { return out }
+		return lv as Array<any>
+	}
+
+	// 某级第 i 行（越界 ⇒ null）
+	function rowAt(rows: Array<any>, i: number): UTSJSONObject | null {
+		if (i < 0 || i >= rows.length) { return null }
+		const raw: any | null = rows[i]
+		if (raw == null) { return null }
+		return raw as UTSJSONObject
+	}
+
+	// 取行的文本字段（先字符串再数值，均无 ⇒ 空串）
+	function fieldText(row: UTSJSONObject | null, key: string): string {
+		const s: string | null = row == null ? null : row.getString(key)
+		if (s != null) { return s }
+		const n: number | null = row == null ? null : row.getNumber(key)
+		if (n != null) { return '' + n }
+		return ''
+	}
+
+	// 取行的值字段（valueKey）：保原类型，取不到 ⇒ null（不压成空串，免回显假命中）
+	function fieldValue(row: UTSJSONObject | null): any | null {
+		const s: string | null = row == null ? null : row.getString(props.valueKey)
+		if (s != null) { return s }
+		const n: number | null = row == null ? null : row.getNumber(props.valueKey)
+		if (n != null) { return n }
+		return null
+	}
+
+	// 取行的子级数组（无子级 ⇒ 空数组）
+	function childrenOf(row: UTSJSONObject | null): Array<any> {
+		const out: Array<any> = []
+		const v: any | null = row == null ? null : row.getAny(props.childrenKey)
+		if (v == null) { return out }
+		return v as Array<any>
+	}
+
+	// 按值字段在当前级数据里找索引（统一按文本比对，契约不分数字/字符串；空值视为未命中）
+	function findIndexByKey(rows: Array<any>, key: string, val: any): number {
+		const t = textOf(val)
+		if (t == '') { return -1 }
+		for (let i = 0; i < rows.length; i++) {
+			if (fieldText(rowAt(rows, i), key) == t) { return i }
+		}
+		return -1
+	}
+
+	// 从当前选中索引取出每级的 valueKey 值（已选中的级）
+	function getSelectedValues(): Array<any> {
+		const out: Array<any> = []
+		for (let i = 0; i < selectedValueIndexs.value.length; i++) {
+			const v: any | null = fieldValue(rowAt(levelRows(i), selectedValueIndexs.value[i]))
+			if (v != null) { out.push(v) }
+		}
+		return out
+	}
+
+	// 初始化第一级数据
+	function initLevelList(): void {
+		const rows = dataRows()
+		if (rows.length > 0) {
+			const out: Array<any> = []
+			out.push(rows)
+			levelList.value = out
+			selectedValueIndexs.value = []
+		}
+	}
+
+	// 根据 modelValue 回显选中（沿树下钻，遇缺失/末级即停）
+	function setDefaultValue(): void {
+		const rows = dataRows()
+		if (rows.length == 0) { return }
+		const mv = modelVals()
+		if (mv.length == 0) {
+			confirmValues.value = []
+			return
+		}
+		const idxs: Array<number> = []
+		const lvls: Array<any> = []
+		let currentLevelData: Array<any> = rows
+		for (let i = 0; i < mv.length; i++) {
+			const index = findIndexByKey(currentLevelData, props.valueKey, mv[i])
+			lvls.push(currentLevelData)
+			if (index == -1) { break }
+			idxs.push(index)
+			const children = childrenOf(rowAt(currentLevelData, index))
+			if (children.length == 0) { break }
+			currentLevelData = children
+		}
+		levelList.value = lvls
+		selectedValueIndexs.value = idxs
+		confirmValues.value = getSelectedValues()
+		// 当前列定位到最深已选级（没有则停在第 0 级）
+		tabsIndex.value = idxs.length > 0 ? idxs.length - 1 : 0
+	}
+
+	// 头部 tabs 文案：已选各级标签 + 末级有子级时补「请选择」
+	const genTabsList = computed((): Array<string> => {
+		const list: Array<string> = []
+		for (let i = 0; i < selectedValueIndexs.value.length; i++) {
+			const row = rowAt(levelRows(i), selectedValueIndexs.value[i])
+			if (row == null) { break }
+			list.push(fieldText(row, props.labelKey))
+		}
+		if (list.length > 0) {
+			const lastRow = rowAt(levelRows(list.length - 1), selectedValueIndexs.value[list.length - 1])
+			if (childrenOf(lastRow).length > 0) { list.push(cuT('common.select')) }
+		} else {
+			list.push(cuT('common.select'))
+		}
+		return list
+	})
+
+	// 可见列：当前级必显；optionsCols=2 时再显下一级（若有）
+	const visibleLevels = computed((): Array<Array<any>> => {
+		const out: Array<Array<any>> = []
+		const cur = levelRows(tabsIndex.value)
+		if (cur.length == 0) { return out }
+		out.push(cur)
+		if (props.optionsCols == 2) {
+			const next = levelRows(tabsIndex.value + 1)
+			if (next.length > 0) { out.push(next) }
+		}
+		return out
+	})
+
+	// 第 ci 列（可见列偏移）第 idx 行是否选中：真实级 = tabsIndex + ci
+	function isActive(ci: number, idx: number): boolean {
+		const lvl = tabsIndex.value + ci
+		if (lvl < 0 || lvl >= selectedValueIndexs.value.length) { return false }
+		return selectedValueIndexs.value[lvl] == idx
+	}
+
+	// 行内文案（labelKey）：非对象/取不到 ⇒ 空串不报错
+	function labelOf(item: any | null): string {
+		if (item == null) { return '' }
+		return fieldText(item as UTSJSONObject, props.labelKey)
+	}
+
+	// 列宽：单列模式或只有一列时占满；双列时各 50%
+	function colStyle(ci: number): string {
+		if (props.optionsCols == 1 || visibleLevels.value.length <= 1) { return 'width:100%;' }
+		return 'width:50%;'
+	}
+
+	// 遮罩与面板样式（mask 用 rgba 半透明，不写 hex，过零 hex 门）
+	const maskStyle = computed((): string => {
+		return 'background-color: rgba(0,0,0,0.5);'
+	})
+	const panelStyle = computed((): string => {
+		const z = props.zIndex > 0 ? props.zIndex : 1075
+		return 'z-index:' + z.toString() + ';'
+	})
+
+	// 根类名：本件根（遮罩）无修饰档，customClass 落内容面板（同 cu-picker.uvue:137-141 的极简形态）
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// —— 交互（声明顺序即调用顺序：doClose → 关闭/取消，emitChange/confirmNow → 选级）
+	function doClose(): void {
+		emit('cancel')
+		emit('update:show', false)
+	}
+	function onMaskTap(): void {
+		if (props.maskCloseAble) { doClose() }
+	}
+	function onCloseTap(): void {
+		doClose()
+	}
+	function onCancelTap(): void {
+		doClose()
+	}
+	function onTabTap(i: number): void {
+		tabsIndex.value = i
+	}
+	function emitChange(): void {
+		const result = getSelectedValues()
+		confirmValues.value = result.slice()
+		emit('change', result)
+	}
+	function confirmNow(): void {
+		const result = getSelectedValues()
+		confirmValues.value = result.slice()
+		emit('change', result)
+		emit('confirm', result)
+		emit('update:modelValue', result)
+		emit('update:show', false)
+	}
+	function onLevelChange(levelIndex: number, index: number): void {
+		// Kotlin 侧越界赋值会抛 ⇒ 选中索引与数据级一律在新数组上重排：本级改写、后续级丢弃
+		const idxs: Array<number> = []
+		for (let i = 0; i < levelIndex; i++) {
+			idxs.push(i < selectedValueIndexs.value.length ? selectedValueIndexs.value[i] : 0)
+		}
+		idxs.push(index)
+		selectedValueIndexs.value = idxs
+
+		const lvls: Array<any> = []
+		for (let i = 0; i <= levelIndex; i++) { lvls.push(levelRows(i)) }
+		const children = childrenOf(rowAt(levelRows(levelIndex), index))
+		if (children.length > 0) {
+			lvls.push(children)
+			levelList.value = lvls
+			tabsIndex.value = levelIndex + 1
+		} else {
+			levelList.value = lvls
+			// 末级
+			if (props.autoClose) {
+				confirmNow()
+			} else {
+				emitChange()
+			}
+		}
+	}
+	function onConfirmTap(): void {
+		const values = confirmValues.value.length > 0 ? confirmValues.value : getSelectedValues()
+		confirmValues.value = values.slice()
+		emit('update:modelValue', values)
+		emit('confirm', values)
+		emit('update:show', false)
+	}
+
+	// —— 监听（data 触发初始化 + 回显；modelValue 触发回显；show 由模板 v-if 直接消费）
+	// 源写成 dataRows()/modelVals() 而非 props 本体：getter 必须返回内部口径的 Array<any>（同上方两条注）
+	watch((): Array<any> => dataRows(), (): void => {
+		initLevelList()
+		setDefaultValue()
+	}, { immediate: true })
+	watch((): Array<any> => modelVals(), (): void => {
+		setDefaultValue()
+	}, { immediate: true })
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的全局类 */
+	@import '../../theme/token.scss';
+
+	/* ============ 遮罩：fixed 全屏半透明 ============ */
+	.cu-cascader__mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+	}
+
+	/* ============ 底部面板 ============ */
+	.cu-cascader__panel {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		background-color: $cu-bg-surface;
+	}
+
+	/* ============ 关闭图标 ============ */
+	.cu-cascader__close {
+		position: absolute;
+		top: 10rpx;
+		right: 20rpx;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 48rpx;
+		height: 48rpx;
+	}
+	.cu-cascader__close--hover {
+		background-color: $cu-bg-skeleton;
+	}
+	.cu-cascader__close-icon {
+		font-size: $cu-font-size-lg;
+		color: $cu-text-placeholder;
+	}
+
+	/* ============ 头部 tabs ============ */
+	.cu-cascader__header {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding: 20rpx 20rpx 10rpx 20rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-color: $cu-border-light;
+		border-bottom-style: solid;
+	}
+	.cu-cascader__header--col {
+		flex-direction: column;
+	}
+	.cu-cascader__tab {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 8rpx 20rpx;
+		margin-right: 12rpx;
+		margin-bottom: 8rpx;
+		border-radius: $cu-radius-base;
+	}
+	.cu-cascader__tab--active {
+		background-color: $cu-bg-skeleton;
+	}
+	.cu-cascader__tab--hover {
+		background-color: $cu-bg-control;
+	}
+	.cu-cascader__tab-text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+	.cu-cascader__tab-text--active {
+		color: $cu-color-blue;
+	}
+
+	/* ============ 列容器 ============ */
+	.cu-cascader__columns {
+		display: flex;
+		flex-direction: row;
+		height: 600rpx;
+	}
+	.cu-cascader__col {
+		height: 600rpx;
+		border-right-width: 1rpx;
+		border-right-color: $cu-border-light;
+		border-right-style: solid;
+	}
+	/* 单列档：右分栏线由列容器承担改为列自身 `--single` 类（原写法是关系选择器，uvue 不支持） */
+	.cu-cascader__col--single {
+		border-right-width: 0;
+	}
+
+	/* ============ 选项单元 ============ */
+	.cu-cascader__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 24rpx 24rpx;
+		min-height: 44rpx;
+	}
+	.cu-cascader__cell--active {
+		background-color: $cu-bg-skeleton;
+	}
+	.cu-cascader__cell--hover {
+		background-color: $cu-bg-control;
+	}
+	.cu-cascader__label {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+	.cu-cascader__label--active {
+		color: $cu-color-blue;
+	}
+	.cu-cascader__check {
+		font-size: $cu-font-size-md;
+		color: $cu-color-blue;
+	}
+
+	/* ============ 底部操作条 ============ */
+	.cu-cascader__action {
+		display: flex;
+		flex-direction: row;
+		border-top-width: 1rpx;
+		border-top-color: $cu-border-light;
+		border-top-style: solid;
+	}
+	.cu-cascader__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		padding: 24rpx 0;
+	}
+	.cu-cascader__btn--primary {
+		background-color: $cu-color-blue;
+	}
+	.cu-cascader__btn--hover {
+		opacity: 0.85;
+	}
+	.cu-cascader__btn-text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+	.cu-cascader__btn-text--primary {
+		color: $cu-color-white;
+	}
+
+	/* ============ 安全区占位（iOS，AC-4 口径收窄的缓解） ============ */
+	.cu-cascader__safe {
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+</style>

@@ -1,0 +1,63 @@
+<template>
+	<view class="cu-grid" :class="rootClass" :style="rootStyle" @tap="onClick">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// ⇒ 容器无法把 col / border / square 自动下发。三条 prop 在容器侧照契约声明，宽度与方格由**每个 cu-grid-item 同值传入**完成，
+	const props = defineProps({
+		// 列数
+		col: { type: Number, default: 3 },
+		// 是否显示边框
+		border: { type: Boolean, default: false },
+		// 对齐方式
+		align: { type: String, default: 'left' },
+		// 是否方形
+		square: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const rootClass = computed((): string => {
+		let c = 'grid'
+		if (props.square) { c = c + ' grid-square cu-grid--square' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		if (props.align == 'center') { return 'justify-content:center;' }
+		if (props.align == 'right') { return 'justify-content:flex-end;' }
+		return 'justify-content:flex-start;'
+	})
+
+	function onClick() {
+		emit('click', '')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		width: 100%;
+	}
+
+	.cu-grid--square {
+		overflow: hidden;
+	}
+</style>

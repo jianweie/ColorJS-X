@@ -1,0 +1,44 @@
+import { AppConfig } from '../types/config.uts'
+
+export const contentConfig: AppConfig = {
+	project: {
+		id: 'content-starter',
+		name: '内容应用',
+		brand: { primaryColor: '#1677FF' }
+	},
+	env: 'dev',
+	network: {
+		transport: 'rest',
+		baseUrl: '',
+		timeout: 15000,
+		response: 'business-code',
+		responseMapping: null,
+		dataSource: 'mock'
+	},
+	auth: {
+		mode: 'anonymous',
+		provider: 'mock',
+		storage: 'local',
+		loginPage: '',
+		password: null
+	},
+	router: {
+		publicPages: ['pages/index/index', 'pages/content/index'],
+		protectedPages: []
+	},
+	features: {
+		pagination: false,
+		upload: false,
+		analytics: false
+	},
+	observability: {
+		level: 'debug',
+		reporter: 'console'
+	},
+	release: {
+		update: 'off'
+	},
+	ui: {
+		provider: 'builtin'
+	}
+}

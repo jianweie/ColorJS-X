@@ -1,0 +1,294 @@
+<template>
+	<cu-popup mode="bottom" :show="show" :closeOnClickOverlay="closeOnClickOverlay" @close="onPopupClose">
+		<view class="cu-picker" :class="rootClass" :style="customStyle">
+			<cu-toolbar v-if="showToolbar" :title="title" :cancelText="cancelLabel" :confirmText="confirmLabel" :cancelColor="cancelColor" :confirmColor="confirmColor" @cancel="onCancel" @confirm="onConfirm"></cu-toolbar>
+			<picker-view :value="innerIndex" :indicator-style="indicatorStyle" :style="wheelStyle" @change="onWheelChange">
+				<picker-view-column v-for="(col, ci) in innerColumns" :key="ci">
+					<text v-for="(opt, oi) in col" :key="oi" class="cu-picker__view__column__item" :style="itemStyle(oi, ci)">{{ itemText(opt) }}</text>
+				</picker-view-column>
+			</picker-view>
+			<!-- 规则 8：loading=true 时滚轮区盖一层加载态；确认在 onConfirm 里硬拦（异常表末行），滚动能否被覆盖层拦住属 position:absolute 渲染语义，待真机判定 -->
+			<view v-if="loading" class="cu-picker--loading">
+				<cu-loading-icon mode="circle"></cu-loading-icon>
+			</view>
+		</view>
+	</cu-popup>
+</template>
+
+<script setup lang="uts">
+	import CuPopup from '../cu-popup/cu-popup.uvue'
+	import CuToolbar from '../cu-toolbar/cu-toolbar.uvue'
+	import CuLoadingIcon from '../cu-loading-icon/cu-loading-icon.uvue'
+	import { cuPropText } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 是否显示工具栏
+		showToolbar: { type: Boolean, default: true },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 三种形态（规则 1）在 innerColumns 里归一，元素可以是字符串、对象或子数组 ⇒ 元素类型只能取 any，不收成具体类型
+		// 列配置
+		columns: { type: Array, default: (): Array<any> => [] },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 项目高度
+		itemHeight: { type: Number, default: 44 },
+		// 取消按钮文字
+		cancelText: { type: String, default: '取消' },
+		// 确认按钮文字
+		confirmText: { type: String, default: '确定' },
+		// 取消按钮颜色
+		cancelColor: { type: String, default: '' },
+		// 确认按钮颜色
+		confirmColor: { type: String, default: '' },
+		// 可见项数量
+		visibleItemCount: { type: Number, default: 5 },
+		// 取图键名
+		keyName: { type: String, default: 'text' },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: false },
+		// 默认索引
+		defaultIndex: { type: Array, default: (): Array<any> => [] },
+		// 是否立即触发变更
+		immediateChange: { type: Boolean, default: false },
+		//　mixin 被蒸汽/UTS 口径禁掉 ⇒ 套内声明 =====
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'confirm', 'cancel', 'close', 'columnchange'])
+
+	// 各列当前索引（绑给 picker-view 的 value，探针页 picker-view.uvue:43 同形 `ref<number[]>([])`）
+	const innerIndex = ref<number[]>([])
+	const lastIndex = ref<number[]>([])
+
+	// 形态判定（规则 1）：首元素是数组 ⇒ 二维（多列独立/联动）；否则 ⇒ 一维（单列，元素为字符串或对象）⇒ 整包归一为「一列」。
+	function isColumnArray(raw: any | null): boolean {
+		if (raw == null) { return false }
+		return Array.isArray(raw)
+	}
+
+	// 归一后的二维列数据。空数组 ⇒ 返回空列表（异常表首行：渲染空滚轮，确认回传 { value: [] as Array<any>, index: [] as Array<any> }）
+	const innerColumns = computed((): Array<Array<any>> => {
+		const out: Array<Array<any>> = []
+		const src = props.columns
+		if (src.length == 0) { return out }
+		if (isColumnArray(src[0])) {
+			for (let i = 0; i < src.length; i++) {
+				const col = src[i]
+				if (isColumnArray(col)) { out.push(col as Array<any>) }
+			}
+			return out
+		}
+		// 一维 ⇒ 单列
+		out.push(src as Array<any>)
+		return out
+	})
+
+	const rowHeight = computed((): number => {
+		return props.itemHeight * 2
+	})
+
+	const visibleRows = computed((): number => {
+		let n = props.visibleItemCount
+		if (n % 2 == 0) { n = n + 1 }
+		return n
+	})
+
+	const indicatorStyle = computed((): string => {
+		return 'height: ' + rowHeight.value.toString() + 'rpx;'
+	})
+
+	const wheelStyle = computed((): string => {
+		return 'height:' + (rowHeight.value * visibleRows.value).toString() + 'rpx;'
+	})
+
+	// 根类名：本件根无修饰档，只承载 customClass（同 cu-cell-group.uvue:31-33 的极简形态）
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）；空串原样透传（toolbar 空串 = 不渲染）
+	const cancelLabel = computed((): string => {
+		return cuPropText(props.cancelText, '取消', 'common.cancel')
+	})
+
+	const confirmLabel = computed((): string => {
+		return cuPropText(props.confirmText, '确定', 'common.ok')
+	})
+
+	// 默认索引的标量指纹：Array 型 props 的引用比较在本仓无实测 ⇒ 折成串再 watch，两种推断下都能触发
+	const defaultIndexKey = computed((): string => {
+		let s = ''
+		const src = props.defaultIndex
+		for (let i = 0; i < src.length; i++) {
+			if (i > 0) { s = s + ',' }
+			s = s + ('' + src[i])
+		}
+		return s
+	})
+
+	// 元素 → 数字：Array 型 prop 的元素静态类型本仓无实测（cu-subsection.uvue:82-83 口径），先 `'' +` 转串再 parseInt，两种推断下都成立
+	function numOf(raw: any | null): number {
+		if (raw == null) { return 0 }
+		const n = parseInt('' + raw)
+		if (isNaN(n)) { return 0 }
+		return n
+	}
+
+	// 格内文本（规则 1 第 3 档 + 规则 2）：字符串原样，对象按 keyName 取值，取不到 ⇒ 空串不报错。
+	// 形参必须写 `any | null`（v-for 元素静态类型是 Any?，写成 any 实测编译报「参数类型不匹配」，cu-swiper.uvue:155-157）
+	function itemText(item: any | null): string {
+		if (item == null) { return '' }
+		if (typeof item == 'string') { return item as string }
+		if (typeof item == 'number') { return (item as number).toString() }
+		if (typeof item == 'boolean') { return (item as boolean).toString() }
+		const obj: UTSJSONObject = item as UTSJSONObject
+		const v: string | null = obj.getString(props.keyName)
+		if (v == null) { return '' }
+		return v
+	}
+
+	// 某列当前索引，越界回落 0（异常表：空列的索引恒为 0）
+	function indexAt(ci: number): number {
+		if (ci < innerIndex.value.length) { return innerIndex.value[ci] }
+		return 0
+	}
+
+	// 由探针页已验的「<text> + 固定 height/line-height」形态承担，无视觉损失）
+	function itemStyle(oi: number, ci: number): string {
+		let s = 'height:' + rowHeight.value.toString() + 'rpx;line-height:' + rowHeight.value.toString() + 'rpx;'
+		if (oi == indexAt(ci)) { s = s + 'font-weight:bold;' } else { s = s + 'font-weight:normal;' }
+		return s
+	}
+
+	function applyDefaultIndex() {
+		const cols = innerColumns.value
+		const src = props.defaultIndex
+		const out: number[] = []
+		for (let i = 0; i < cols.length; i++) {
+			let v = 0
+			if (i < src.length) { v = numOf(src[i]) }
+			const len = cols[i].length
+			if (len > 0 && v > len - 1) { v = len - 1 }
+			if (v < 0) { v = 0 }
+			out.push(v)
+		}
+		innerIndex.value = out
+		lastIndex.value = out
+	}
+
+	// 选中值载荷（规则 10）：value = 各列选中项（对象项回传整个对象，V-04），index = 各列索引；
+	// 空列在 value 里占一个空串位，保持两数组与列数对齐（异常表只规定「索引恒为 0」，value 侧未写 ⇒ 设计选择；
+	// 不占 null 位而占空串：UTS 的 `Array<any>` 元素是不可空 Any（本仓写可空一律 `any | null`，cu-swiper.uvue:155-157 同注），push(null) 属推断风险档）
+	function selectionPayload(): UTSJSONObject {
+		const cols = innerColumns.value
+		const values: Array<any> = []
+		const indexes: number[] = []
+		for (let i = 0; i < cols.length; i++) {
+			let v = indexAt(i)
+			const len = cols[i].length
+			if (len > 0 && v > len - 1) { v = len - 1 }
+			if (v < 0) { v = 0 }
+			indexes.push(v)
+			if (len > 0) { values.push(cols[i][v]) } else { values.push('') }
+		}
+		const payload: UTSJSONObject = { value: values, index: indexes }
+		return payload
+	}
+
+	// 写 any 会在 kotlin 侧报「找不到名称 detail」（探针页 picker-view.uvue:47-48 同注）。
+	function onWheelChange(e: PickerViewChangeEvent) {
+		const v = e.detail.value
+		let column = 0
+		let index = 0
+		for (let i = 0; i < v.length; i++) {
+			let prev = 0
+			if (i < lastIndex.value.length) { prev = lastIndex.value[i] }
+			if (v[i] != prev) {
+				column = i
+				index = v[i]
+				break
+			}
+		}
+		lastIndex.value = v
+		innerIndex.value = v
+		// 规则 11：滚动某列就回抛 columnchange（不带 immediateChange 条件，联动场景靠它改 columns，交互流程 2）
+		const colPayload: UTSJSONObject = { column: column, index: index }
+		emit('columnchange', colPayload)
+		// 规则 9：immediateChange=true ⇒ 滚动停定即发 @change；false ⇒ 一次都不在这里发，改到 onConfirm 里发
+		if (props.immediateChange) { emit('change', selectionPayload()) }
+	}
+
+	// 点确认（规则 8/10）：loading 时硬拦，弹层不关（关闭由宿主做，交互流程 3）
+	function onConfirm() {
+		if (props.loading) { return }
+		const payload = selectionPayload()
+		emit('confirm', payload)
+		if (!props.immediateChange) { emit('change', payload) }
+	}
+
+	function onCancel() {
+		emit('cancel')
+	}
+
+	function onPopupClose() {
+		emit('cancel')
+		emit('close')
+	}
+
+	applyDefaultIndex()
+
+	watch((): string => defaultIndexKey.value, (n: string) => {
+		applyDefaultIndex()
+	})
+
+	watch((): number => innerColumns.value.length, (n: number) => {
+		applyDefaultIndex()
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-picker {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+	}
+
+	.cu-picker__view__column__item {
+		font-size: $cu-font-size-lg;
+		text-align: center;
+		flex-shrink: 1;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		color: $cu-text-main;
+	}
+
+	.cu-picker--loading {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		background-color: $cu-bg-surface;
+		opacity: 0.87;
+		z-index: $cu-z-picker;
+	}
+</style>

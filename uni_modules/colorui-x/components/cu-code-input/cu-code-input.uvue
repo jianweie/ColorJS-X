@@ -1,0 +1,239 @@
+<template>
+	<view class="cu-code-input" :class="rootClass" :style="customStyle">
+		<view
+			v-for="(n, index) in cells"
+			:key="index"
+			:class="itemClass(index)"
+			:style="itemStyle(index)"
+		>
+			<view class="cu-code-input__body">
+				<view v-if="dot && hasChar(index)" class="cu-code-input__dot" :style="dotStyle"></view>
+				<text v-else class="cu-code-input__text" :style="textStyle">{{ cellChar(index) }}</text>
+			</view>
+			<view v-if="mode == 'line'" class="cu-code-input__line" :style="lineStyle"></view>
+		</view>
+		<input
+			class="cu-code-input__input"
+			v-model="innerValue"
+			type="number"
+			:maxlength="maxlength"
+			:disabled="disabledKeyboard"
+			:focus="focus"
+			:style="inputStyle"
+		/>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 　HBuilderX 内置组件元数据 `uni_vue_tag/input.json` 的 `uniPlatform.app.android.unixVer` 显示
+	// 　`value`/`type`/`maxlength`/`disabled`/`focus`/`adjust-position` 均为 3.9+（App-Android 支持），`hold-keyboard` 4.0、`cursor-color` 3.99、
+	// 　`controlled`/`inputmode`/安全键盘一族为 `x`（不支持）。事件对象类型名（`UniInputEvent` 等）虽在同一元数据里有签名，
+	// 　本仓改成一个 ref + 两个 watch 互斥（值等门），写法逐字对齐同仓既有先例 Ccu-input:111-127；
+	// 　　本仓不写 `overflow`（附 D 第 22 条）→ 改用透明覆盖层，`opacity`/`position` 的 App 端渲染语义均未实测 ⇒ 列入需真机验证项。
+	const props = defineProps({
+		// 键盘弹起时是否上推页面
+		adjustPosition: { type: Boolean, default: true },
+		// 最大长度
+		maxlength: { type: Number, default: 6 },
+		// 是否显示角标圆点
+		dot: { type: Boolean, default: false },
+		// 模式
+		mode: { type: String, default: 'box' },
+		// 边框一半按附 B「无 0.5px 档 → 一律 1px」退化（同 Ccu-button:221、Ccu-input:223），横线一半仍走 lineStyle 的 4rpx/8rpx 分档
+		// 是否细边框
+		hairline: { type: Boolean, default: false },
+		// 间距
+		space: { type: Number, default: 10 },
+		// 当前值
+		value: { type: String, default: '' },
+		// 是否聚焦
+		focus: { type: Boolean, default: false },
+		// 是否加粗
+		bold: { type: Boolean, default: false },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 字号
+		fontSize: { type: Number, default: 18 },
+		// 尺寸档
+		size: { type: Number, default: 35 },
+		// 是否禁用键盘
+		disabledKeyboard: { type: Boolean, default: false },
+		// 边框颜色
+		borderColor: { type: String, default: '' },
+		// 是否禁用圆点
+		disabledDot: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'input', 'finish'])
+
+	const innerValue = ref(props.value.substring(0, props.maxlength))
+
+	watch((): string => props.value, (n: string) => {
+		const v = n.substring(0, props.maxlength)
+		if (v != innerValue.value) { innerValue.value = v }
+	})
+
+	watch((): string => innerValue.value, (n: string) => {
+		if (props.disabledDot && n.indexOf('.') != -1) {
+			innerValue.value = n.replace('.', '')
+			return
+		}
+		if (n == props.value) { return }
+		emit('change', n)
+		emit('input', n)
+		if (n.length >= props.maxlength) { emit('finish', n) }
+	})
+
+	const cellSize = computed((): string => (props.size * 2).toString() + 'rpx')
+
+	const DOT_SIZE = '14rpx'
+
+	// 本仓不依赖「v-for 遍历数值」这种无实测依据的写法，改为遍历显式数组（同 Ccu-swiper-indicator:53-59 的处理）
+	const cells = computed((): Array<number> => {
+		const arr: Array<number> = []
+		for (let i = 0; i < props.maxlength; i++) {
+			arr.push(i)
+		}
+		return arr
+	})
+
+	function hasChar(index: number): boolean {
+		return index < innerValue.value.length
+	}
+
+	// 取第 index 个字符：UTS 的 substring 越界会抛（App-Android 走 Kotlin String.substring，非 JS substr）
+	// —— cu-text 短串脱敏踩过：`t.substring(7)` 作用于 3 字符串时整行不渲染（_shots/w2r/cu-text.png 18:58）。
+	// 函数名不取 charAt，避免与内置 String.charAt 同名（本仓无同名遮蔽实测依据）
+	function cellChar(index: number): string {
+		if (!hasChar(index)) { return '' }
+		return innerValue.value.substring(index, index + 1)
+	}
+
+	const rootClass = computed((): string => {
+		let c = 'cu-code-input'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	function itemClass(index: number): string {
+		let c = 'cu-code-input__item'
+		if (props.mode == 'box') { c = c + ' cu-code-input__item--box' }
+		if (props.mode == 'box' && props.space == 0) {
+			c = c + ' cu-code-input__item--merged'
+			if (index == 0) { c = c + ' cu-code-input__item--merged-first' }
+			if (index == props.maxlength - 1) { c = c + ' cu-code-input__item--merged-last' }
+		}
+		return c
+	}
+
+	function itemStyle(index: number): string {
+		let s = 'width:' + cellSize.value + ';height:' + cellSize.value + ';'
+		s = s + (index == props.maxlength - 1 ? 'margin-right:0;' : 'margin-right:' + (props.space * 2).toString() + 'rpx;')
+		if (props.borderColor != '') { s = s + 'border-color:' + props.borderColor + ';' }
+		return s
+	}
+
+	const dotStyle = computed((): string => 'width:' + DOT_SIZE + ';height:' + DOT_SIZE + ';')
+
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.fontSize * 2).toString() + 'rpx;'
+		s = s + 'font-weight:' + (props.bold ? 'bold' : 'normal') + ';'
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		return s
+	})
+
+	const lineStyle = computed((): string => {
+		let s = 'width:' + cellSize.value + ';'
+		s = s + 'height:' + (props.hairline ? 4 : 8).toString() + 'rpx;'
+		if (props.borderColor != '') { s = s + 'background-color:' + props.borderColor + ';' }
+		return s
+	})
+
+	const inputStyle = computed((): string => 'height:' + cellSize.value + ';')
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-code-input {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 1;
+		position: relative;
+	}
+
+	.cu-code-input__item {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		flex-shrink: 0;
+	}
+
+	.cu-code-input__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		flex-shrink: 1;
+	}
+
+	.cu-code-input__item--box {
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-border-dark;
+	}
+
+	.cu-code-input__item--merged {
+		border-top-width: 1px;
+		border-bottom-width: 1px;
+		border-left-width: 1px;
+		border-right-width: 0px;
+	}
+
+	.cu-code-input__item--merged-first {
+		border-top-left-radius: $cu-radius-base;
+		border-bottom-left-radius: $cu-radius-base;
+	}
+
+	.cu-code-input__item--merged-last {
+		border-top-right-radius: $cu-radius-base;
+		border-bottom-right-radius: $cu-radius-base;
+	}
+
+	.cu-code-input__dot {
+		border-radius: $cu-radius-round;
+		background-color: $cu-text-placeholder;
+		flex-shrink: 0;
+	}
+
+	.cu-code-input__text {
+		flex-shrink: 1;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-code-input__line {
+		border-radius: $cu-radius-round;
+		background-color: $cu-border-dark;
+		flex-shrink: 0;
+	}
+
+	.cu-code-input__input {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		flex-shrink: 0;
+		opacity: 0;
+	}
+</style>

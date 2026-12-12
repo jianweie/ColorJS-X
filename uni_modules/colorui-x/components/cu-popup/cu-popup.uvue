@@ -1,0 +1,166 @@
+<template>
+	<view class="cu-popup" :class="rootClass">
+		<cu-overlay v-if="overlay" :show="show" :opacity="overlayOpacity" :customStyle="overlayStyle" @click="onOverlayClick"></cu-overlay>
+		<view v-if="show" class="cu-popup__transition" :style="transitionStyle" @tap="onClick">
+			<view class="cu-popup__content" :class="contentClass" :style="[contentStyle, customStyle]" @tap.stop="onContentTap">
+				<slot></slot>
+				<view v-if="closeable" class="cu-popup__content__close" :class="closeClass" @tap.stop="onCloseClick">
+					<cu-icon name="cuIcon-close"></cu-icon>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+	import CuOverlay from '../cu-overlay/cu-overlay.uvue'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 是否显示遮罩
+		overlay: { type: Boolean, default: true },
+		// 模式
+		mode: { type: String, default: 'bottom' },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 是否可关闭
+		closeable: { type: Boolean, default: false },
+		// 遮罩层样式对象
+		overlayStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: true },
+		// 层级
+		zIndex: { type: Number, default: 10075 },
+		// 是否适配底部安全区
+		safeAreaInsetBottom: { type: Boolean, default: true },
+		// 是否适配顶部安全区
+		safeAreaInsetTop: { type: Boolean, default: false },
+		// 关闭图标位置
+		closeIconPos: { type: String, default: 'top-right' },
+		// 是否圆角
+		round: { type: String, default: '' },
+		// 缩放比例
+		zoom: { type: Boolean, default: true },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 遮罩透明度
+		overlayOpacity: { type: Number, default: 0.5 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['open', 'close', 'click'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-popup'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const transitionStyle = computed((): string => {
+		let s = 'position:fixed;display:flex;z-index:' + props.zIndex.toString() + ';'
+		if (props.mode == 'left') {
+			s = s + 'left:0;top:0;bottom:0;'
+		} else if (props.mode == 'right') {
+			s = s + 'right:0;top:0;bottom:0;'
+		} else if (props.mode == 'top') {
+			s = s + 'top:0;left:0;right:0;'
+		} else if (props.mode == 'bottom') {
+			s = s + 'bottom:0;left:0;right:0;'
+		} else {
+			s = s + 'top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;'
+		}
+		return s
+	})
+
+	const contentClass = computed((): string => {
+		return 'cu-popup__content'
+	})
+
+	const contentStyle = computed((): string => {
+		let s = ''
+		if (props.mode != 'center') { s = s + 'flex:1;' }
+		if (props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		if (props.round != '') {
+			if (props.mode == 'top') { s = s + 'border-bottom-left-radius:' + props.round + ';border-bottom-right-radius:' + props.round + ';' }
+			if (props.mode == 'bottom') { s = s + 'border-top-left-radius:' + props.round + ';border-top-right-radius:' + props.round + ';' }
+			if (props.mode == 'center') { s = s + 'border-radius:' + props.round + ';' }
+		}
+		return s
+	})
+
+	const closeClass = computed((): string => {
+		return 'cu-popup__content__close--' + props.closeIconPos
+	})
+
+	function onOverlayClick() {
+		if (props.closeOnClickOverlay) { emit('close') }
+	}
+
+	function onContentTap() {}
+
+	function onClick() {
+		if (props.mode == 'center') { onOverlayClick() }
+		emit('click')
+	}
+
+	function onCloseClick() {
+		emit('close')
+	}
+	// ⇒ 等价口径 = show 变 true 即为「已进场」：watch 上升沿发一次；挂载时已 show=true 的初态在 onMounted 补发
+	watch((): boolean => props.show, (v: boolean) => {
+		if (v) { emit('open') }
+	})
+
+	onMounted((): void => {
+		if (props.show) { emit('open') }
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-popup {
+		flex: 1;
+	}
+
+	.cu-popup__content {
+		position: relative;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-popup__content__close {
+		position: absolute;
+		display: flex;
+		flex-direction: row;
+	}
+
+	.cu-popup__content__close--top-left {
+		top: $cu-space-base;
+		left: $cu-space-base;
+	}
+
+	.cu-popup__content__close--top-right {
+		top: $cu-space-base;
+		right: $cu-space-base;
+	}
+
+	.cu-popup__content__close--bottom-left {
+		bottom: $cu-space-base;
+		left: $cu-space-base;
+	}
+
+	.cu-popup__content__close--bottom-right {
+		right: $cu-space-base;
+		bottom: $cu-space-base;
+	}
+</style>

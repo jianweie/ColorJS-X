@@ -1,0 +1,110 @@
+<template>
+	<view v-if="isVisible" class="cu-back-top" :class="rootClass" :style="[customStyle, rootStyle]" @tap="onClick">
+		<slot>
+			<cu-icon v-if="icon != ''" class="cu-back-top__icon" :name="icon"></cu-icon>
+			<text v-if="text != ''" class="cu-back-top__text">{{ text }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 模式
+		mode: { type: String, default: 'circle' },
+		// 直接改为本仓合法全名（cu-icon.uvue:85 的 'cuIcon-top'），不建图标名映射表
+		// 图标名称
+		icon: { type: String, default: 'cuIcon-top' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 100 },
+		// 滚动条位置
+		scrollTop: { type: Number, default: 0 },
+		// 顶部距离
+		top: { type: Number, default: 400 },
+		// 底部距离
+		bottom: { type: Number, default: 100 },
+		// 右侧内容
+		right: { type: Number, default: 20 },
+		// 层级
+		zIndex: { type: Number, default: 9 },
+		// 且 cu-icon 契约只有 name/size/color（Ccu-icon:10-25），无 customStyle 入口 → 声明未消费（同附 D 第 14 条处置）
+		// 图标样式对象
+		iconStyle: { type: Object, default: (): UTSJSONObject => ({ color: '#909399', fontSize: '19px' }) },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const isVisible = computed((): boolean => {
+		return props.scrollTop > props.top
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-back-top'
+		c = c + ' cu-back-top--' + props.mode
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		let s = 'position:fixed;'
+		s = s + 'bottom:' + (props.bottom * 2) + 'rpx;'
+		s = s + 'right:' + (props.right * 2) + 'rpx;'
+		return s
+	})
+
+	function onClick() {
+		// fail 回调只管诊断日志，不阻断 emit
+		uni.pageScrollTo({ scrollTop: 0, duration: props.duration, fail: () => { cuWarn('[cu-back-top] pageScrollTo 失败') } })
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-back-top {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		z-index: $cu-z-back-top;
+		flex-shrink: 0;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		background-color: $cu-bg-control;
+	}
+
+	.cu-back-top--circle {
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-back-top--square {
+		border-radius: $cu-radius-md;
+	}
+
+	.cu-back-top__icon {
+		flex-shrink: 0;
+	}
+
+	.cu-back-top__text {
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-text-main;
+	}
+</style>

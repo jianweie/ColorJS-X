@@ -1,0 +1,146 @@
+<template>
+	<view class="cu-collapse" :class="rootClass" :style="customStyle">
+		<view v-if="border" class="cu-collapse__line"></view>
+		<view class="cu-collapse__body">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 父侧还反向遍历 children 改每个子件的 expanded。本仓不引 options API 实例树，改走 provide/inject：
+	// 　· 本组件 provide `value` 读取器、`toggle` 回写器、`register/unregister` 三项；
+	// 　　open / close 载荷为被操作项的 name。
+	// 由此 value / accordion 两条 props 与 change / open / close 三条 emits 均真实生效；子件仍保留自己的 change 事件。
+	// 单向数据流不变：组持有状态 → 子件推导显示 → 子件回调组更新。
+	const props = defineProps({
+		// 当前值
+		value: { type: Array, default: (): Array<string> => [] },
+		// 是否手风琴模式（同时只展开一个）
+		accordion: { type: Boolean, default: false },
+		// 是否显示边框
+		border: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'open', 'close'])
+
+	// 展开集合：初值取 props.value，外部回灌经 watch 同步（getter 读 ref ⇒ 子件 computed 随组更新重算）
+	const expandedNames = ref<string[]>([])
+
+	function syncFromProps() {
+		const next: string[] = []
+		const src = props.value
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (v != null) { next.push('' + v) }
+		}
+		expandedNames.value = next
+	}
+	syncFromProps()
+
+	watch((): Array<any | null> => props.value, (): void => { syncFromProps() })
+
+	const itemNames = ref<string[]>([])
+
+	function registerItem(name: string) {
+		if (name == '') { return }
+		for (let i: number = 0; i < itemNames.value.length; i++) {
+			if (itemNames.value[i] == name) { return }
+		}
+		const next: string[] = []
+		for (let i: number = 0; i < itemNames.value.length; i++) { next.push(itemNames.value[i]) }
+		next.push(name)
+		itemNames.value = next
+	}
+
+	function unregisterItem(name: string) {
+		const next: string[] = []
+		for (let i: number = 0; i < itemNames.value.length; i++) {
+			if (itemNames.value[i] != name) { next.push(itemNames.value[i]) }
+		}
+		itemNames.value = next
+	}
+
+	function isExpandedName(name: string): boolean {
+		for (let i: number = 0; i < expandedNames.value.length; i++) {
+			if (expandedNames.value[i] == name) { return true }
+		}
+		return false
+	}
+
+	function getExpandedNames(): string[] {
+		return expandedNames.value
+	}
+
+	function buildChangePayload(): Array<UTSJSONObject> {
+		const payload: Array<UTSJSONObject> = []
+		for (let i: number = 0; i < itemNames.value.length; i++) {
+			const n: string = itemNames.value[i]
+			const status: string = isExpandedName(n) ? 'open' : 'close'
+			const row: UTSJSONObject = { name: n, status: status }
+			payload.push(row)
+		}
+		return payload
+	}
+
+	// 子件点击回调：手风琴 = 只保留被点项（关闭时清空），非手风琴 = 增删该项
+	function toggleChild(name: string, status: string) {
+		if (name == '') { return }
+		const next: string[] = []
+		if (props.accordion) {
+			if (status == 'open') { next.push(name) }
+		} else {
+			for (let i: number = 0; i < expandedNames.value.length; i++) {
+				if (expandedNames.value[i] != name) { next.push(expandedNames.value[i]) }
+			}
+			if (status == 'open') { next.push(name) }
+		}
+		expandedNames.value = next
+		emit('change', buildChangePayload())
+		if (status == 'open') {
+			emit('open', name)
+		} else {
+			emit('close', name)
+		}
+	}
+
+	provide('cu-collapse-value', getExpandedNames)
+	provide('cu-collapse-toggle', toggleChild)
+	provide('cu-collapse-register', registerItem)
+	provide('cu-collapse-unregister', unregisterItem)
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-collapse {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+		flex-shrink: 0;
+	}
+
+	.cu-collapse__line {
+		height: 1px;
+		background-color: $cu-border-base;
+	}
+
+	.cu-collapse__body {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+</style>

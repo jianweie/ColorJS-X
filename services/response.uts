@@ -1,0 +1,63 @@
+import { ApiResult } from '../types/api.uts'
+import { AppConfig } from '../types/config.uts'
+
+function readValue(body: any, key: string): any {
+	if (body == null) return null
+	if (typeof body.getAny == 'function') return body.getAny(key)
+	return body[key] ?? null
+}
+
+function readNumber(body: any, key: string): number | null {
+	const value = readValue(body, key)
+	return typeof value == 'number' ? value : null
+}
+
+function readString(body: any, key: string): string | null {
+	const value = readValue(body, key)
+	return typeof value == 'string' ? value : null
+}
+
+function readBoolean(body: any, key: string): boolean | null {
+	if (key == '') return null
+	const value = readValue(body, key)
+	return typeof value == 'boolean' ? value : null
+}
+
+export function normalizeResponse(config: AppConfig, statusCode: number, body: any): ApiResult {
+	let mapping = config.network.responseMapping
+	if (config.network.response == 'business-code' && mapping == null) {
+		mapping = { code: 'code', message: 'message', data: 'data', traceId: 'traceId', status: '' }
+	}
+	const httpSuccess = statusCode >= 200 && statusCode < 300
+	let code: number = 500
+	let message: string | null = null
+	let data: any = null
+	let traceId: string | null = null
+	let responseStatus: boolean | null = null
+
+	if (config.network.response == 'http-status') {
+		code = httpSuccess ? 0 : statusCode
+		message = readString(body, 'message')
+		data = body
+		traceId = readString(body, 'traceId')
+	} else if (mapping != null) {
+		code = readNumber(body, mapping.code) ?? 500
+		message = readString(body, mapping.message)
+		if (config.network.response == 'business-code' && message == null) {
+			message = readString(body, 'msg')
+		}
+		data = readValue(body, mapping.data)
+		traceId = readString(body, mapping.traceId)
+		responseStatus = readBoolean(body, mapping.status)
+	} else if (config.network.response == 'custom') {
+		message = '自定义响应映射未配置'
+	}
+
+	if (responseStatus == false && code == 0) code = 500
+	if (!httpSuccess) code = statusCode
+	if (statusCode == 401) code = 401
+	if (message == null || message.length == 0) {
+		message = httpSuccess && code == 0 ? '请求成功' : '请求失败'
+	}
+	return { code: code, message: message, data: data ?? {}, traceId: traceId }
+}

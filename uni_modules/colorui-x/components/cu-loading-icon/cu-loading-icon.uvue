@@ -1,0 +1,130 @@
+<template>
+	<view v-if="show" class="cu-loading-icon" :class="rootClass" :style="[customStyle]">
+		<view class="cu-loading-icon__spinner cuIconfont-spin" :class="spinnerClass" :style="spinnerStyle"></view>
+		<text v-if="text != ''" class="cu-loading-icon__text" :class="textClass" :style="textStyle">{{ text }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// ⚠ 现状更正（原注释「已由主控落进 theme/animation.css 并经 App.uvue 全局装载」已失效）：清缓存编译实测 app-uvue-css 把 @keyframes 的帧选择器
+	// （0% / 100% 等）判为 `ERROR: Selector '0%' is not supported. uvue only support classname selector`，animation.css 全局装载一次贡献 27 个非探针 ERROR（_logs/compile-wave2-03.log），
+	// 且关键帧被编译器丢弃 ⇒ 该类装载也不会转。App.uvue 已撤回该装载（见 App.uvue <style> 段注释），本件的 anim 当前为惰性；
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: true },
+		// 主色，写入内联样式
+		color: { type: String, default: '#909399' },
+		// 文字颜色
+		textColor: { type: String, default: '#909399' },
+		// 是否垂直
+		vertical: { type: Boolean, default: false },
+		// 模式
+		mode: { type: String, default: 'circle' },
+		// 尺寸档
+		size: { type: Number, default: 24 },
+		// 文字字号
+		textSize: { type: Number, default: 15 },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 动画曲线
+		timingFunction: { type: String, default: 'ease-in-out' },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 1200 },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-loading-icon'
+		if (props.vertical) { c = c + ' cu-loading-icon--vertical' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const spinnerClass = computed((): string => {
+		return 'cu-loading-icon__spinner--' + props.mode
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-loading-icon__text'
+		if (props.vertical) { c = c + ' cu-loading-icon__text--vertical' }
+		return c
+	})
+
+	// 空串保护照 Ccu-tag:80 同法：色值为空时不拼出 `border-*-color:;` 这类非法声明
+	const spinnerStyle = computed((): string => {
+		const sz = (props.size * 2).toString() + 'rpx'
+		let s = 'width:' + sz + ';height:' + sz + ';'
+		if (props.color != '') { s = s + 'border-top-color:' + props.color + ';' }
+		if (props.mode == 'circle' && props.inactiveColor != '') {
+			s = s + 'border-right-color:' + props.inactiveColor + ';border-bottom-color:' + props.inactiveColor + ';border-left-color:' + props.inactiveColor + ';'
+		}
+		return s
+	})
+
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.textSize * 2).toString() + 'rpx;'
+		if (props.textColor != '') { s = s + 'color:' + props.textColor + ';' }
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../theme/token.scss';
+
+	.cu-loading-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+	}
+
+	.cu-loading-icon--vertical {
+		flex-direction: column;
+	}
+
+	/* ============ 旋转载体：四边宽度全部显式，避开 Android 补画四边；0.5px/2px 档不存在 → 一律 1px（附 B 既有口径） ============ */
+	.cu-loading-icon__spinner {
+		border-style: solid;
+		border-top-width: 1px;
+		border-right-width: 1px;
+		border-bottom-width: 1px;
+		border-left-width: 1px;
+		flex-shrink: 0;
+	}
+
+	.cu-loading-icon__spinner--circle {
+		border-color: $cu-border-light;
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-loading-icon__spinner--spinner {
+		border-color: $cu-border-light;
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-loading-icon__spinner--semicircle {
+		border-color: transparent;
+		border-radius: $cu-radius-circle;
+	}
+
+	/* ============ 附属文字（排在结构之后，源码顺序决胜） ============ */
+	.cu-loading-icon__text {
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-loading-icon__text--vertical {
+		margin-top: $cu-space-xs;
+		margin-left: 0;
+	}
+</style>

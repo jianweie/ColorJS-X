@@ -1,0 +1,94 @@
+export type EnvName = 'dev' | 'test' | 'prod'
+export type TransportMode = 'rest'
+export type ResponseMode = 'business-code' | 'http-status' | 'custom'
+export type DataSourceMode = 'remote' | 'mock'
+export type AuthMode = 'anonymous' | 'bearer'
+export type AuthProvider = 'mock' | 'pro' | 'password'
+export type PasswordLoginMethod = 'GET' | 'POST' | 'PUT' | 'PATCH'
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+
+export type ResponseMapping = {
+	code: string
+	message: string
+	data: string
+	traceId: string
+	status: string
+}
+
+export type ProjectConfig = {
+	id: string
+	name: string
+	brand: {
+		primaryColor: string
+	}
+}
+
+export type NetworkConfig = {
+	transport: TransportMode
+	baseUrl: string
+	timeout: number
+	response: ResponseMode
+	responseMapping: ResponseMapping | null
+	dataSource: DataSourceMode
+}
+
+export type PasswordExpiryConfig = {
+	path: string
+	unit: 'seconds' | 'milliseconds'
+}
+
+export type PasswordAuthConfig = {
+	path: string
+	method: PasswordLoginMethod
+	usernameField: string
+	passwordField: string
+	headers: UTSJSONObject | null
+	tokenPath: string
+	expiresIn: PasswordExpiryConfig | null
+}
+
+export type AuthConfig = {
+	mode: AuthMode
+	provider: AuthProvider
+	storage: 'local'
+	loginPage: string
+	password: PasswordAuthConfig | null
+}
+
+export type RouterConfig = {
+	publicPages: string[]
+	protectedPages: string[]
+}
+
+export type FeatureConfig = {
+	pagination: boolean
+	upload: boolean
+	analytics: boolean
+}
+
+export type ObservabilityConfig = {
+	level: LogLevel
+	reporter: 'console'
+}
+
+export type ReleaseConfig = {
+	update: 'off'
+}
+
+export type UiProvider = 'builtin' | 'colorui-x'
+
+export type UiConfig = {
+	provider: UiProvider
+}
+
+export type AppConfig = {
+	project: ProjectConfig
+	env: EnvName
+	network: NetworkConfig
+	auth: AuthConfig
+	router: RouterConfig
+	features: FeatureConfig
+	observability: ObservabilityConfig
+	release: ReleaseConfig
+	ui: UiConfig
+}

@@ -1,0 +1,54 @@
+import { AppConfig, PasswordAuthConfig } from '../types/config.uts'
+
+export const proPasswordAuth: PasswordAuthConfig = {
+	path: '/api/Login/GetJwtToken',
+	method: 'POST',
+	usernameField: 'userName',
+	passwordField: 'password',
+	headers: null,
+	tokenPath: 'token.token',
+	expiresIn: { path: 'token.expires_in', unit: 'seconds' }
+}
+
+export const proConfig: AppConfig = {
+	project: {
+		id: 'pro-integration',
+		name: '专业版联调',
+		brand: { primaryColor: '#1677FF' }
+	},
+	env: 'test',
+	network: {
+		transport: 'rest',
+		baseUrl: 'https://admin.pro.demo.coreshop.cn',
+		timeout: 30000,
+		response: 'business-code',
+		responseMapping: null,
+		dataSource: 'remote'
+	},
+	auth: {
+		mode: 'bearer',
+		provider: 'pro',
+		storage: 'local',
+		loginPage: 'pages/pro-login/index',
+		password: null
+	},
+	router: {
+		publicPages: ['pages/index/index', 'pages/pro-login/index'],
+		protectedPages: ['pages/pro-account/index']
+	},
+	features: {
+		pagination: false,
+		upload: false,
+		analytics: false
+	},
+	observability: {
+		level: 'debug',
+		reporter: 'console'
+	},
+	release: {
+		update: 'off'
+	},
+	ui: {
+		provider: 'builtin'
+	}
+}

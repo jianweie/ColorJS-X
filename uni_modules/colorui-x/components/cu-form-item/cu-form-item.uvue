@@ -1,0 +1,202 @@
+<template>
+	<view class="cu-form-item" :class="rootClass" :style="customStyle">
+		<view class="cu-form-item__body" :class="bodyClass" @tap="onClick">
+			<slot name="label">
+				<view v-if="showLeft" class="cu-form-item__body__left" :style="leftWidthStyle">
+					<view class="cu-form-item__body__left__content">
+						<text v-if="required" class="cu-form-item__body__left__content__required">*</text>
+						<view v-if="leftIcon != ''" class="cu-form-item__body__left__content__icon">
+							<cu-icon :name="leftIcon"></cu-icon>
+						</view>
+						<text class="cu-form-item__body__left__content__label">{{ label }}</text>
+					</view>
+				</view>
+			</slot>
+			<view class="cu-form-item__body__right">
+				<view class="cu-form-item__body__right__content">
+					<view class="cu-form-item__body__right__content__slot">
+						<slot />
+					</view>
+					<view v-if="rightIcon != ''" class="cu-form-item__body__right__content__icon">
+						<slot name="right">
+							<cu-icon :name="rightIcon"></cu-icon>
+						</slot>
+					</view>
+				</view>
+			</view>
+		</view>
+		<slot name="error">
+			<text v-if="errorMessage != ''" class="cu-form-item__message">{{ errorMessage }}</text>
+		</slot>
+		<view v-if="showLine" class="cu-form-item__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 标签文字
+		label: { type: String, default: '' },
+		// 属性名
+		prop: { type: String, default: '' },
+		// 是否显示底边框
+		borderBottom: { type: String, default: '' },
+		// 标签位置
+		labelPosition: { type: String, default: '' },
+		// 标签宽度
+		labelWidth: { type: String, default: '' },
+		// 右侧图标
+		rightIcon: { type: String, default: '' },
+		// 左侧图标
+		leftIcon: { type: String, default: '' },
+		// 是否必填
+		required: { type: Boolean, default: false },
+		// 左侧图标样式对象
+		leftIconStyle: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	// 本仓校验器未接通（见头注）⇒ 这里保留同名本地状态与整条渲染分支，当前恒为空串，接通后由 cu-form 侧写入
+	const errorMessage = ref('')
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const labelPositionValue = computed((): string => {
+		if (props.labelPosition != '') { return props.labelPosition }
+		return 'left'
+	})
+
+	const bodyClass = computed((): string => {
+		let c = 'cu-form-item__body'
+		if (labelPositionValue.value == 'top') { c = c + ' cu-form-item__body--top' }
+		return c
+	})
+
+	const showLeft = computed((): boolean => {
+		return props.required || props.leftIcon != '' || props.label != ''
+	})
+
+	const showLine = computed((): boolean => {
+		return props.borderBottom != ''
+	})
+
+	const leftWidthStyle = computed((): string => {
+		if (props.labelWidth != '') { return 'width:' + props.labelWidth + ';' }
+		return 'width:90rpx;'
+	})
+
+	function onClick() {
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-form-item {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+		width: 100%;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-form-item__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex-shrink: 0;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-form-item__body--top {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.cu-form-item__body__left {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-form-item__body__left__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		flex-shrink: 1;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-form-item__body__left__content__required {
+		font-size: $cu-font-size-xl;
+		color: $cu-color-red;
+		flex-shrink: 0;
+	}
+
+	.cu-form-item__body__left__content__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-form-item__body__left__content__label {
+		flex: 1;
+		flex-shrink: 1;
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+
+	.cu-form-item__body__right,
+	.cu-form-item__body__right__content,
+	.cu-form-item__body__right__content__slot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		flex-shrink: 1;
+	}
+
+	.cu-form-item__body__right__content__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		margin-left: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-form-item__message {
+		padding-left: $cu-space-base;
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-color-red;
+	}
+
+	.cu-form-item__line {
+		height: 1px;
+		background-color: $cu-border-light;
+		flex-shrink: 0;
+	}
+</style>

@@ -1,0 +1,93 @@
+<template>
+	<view class="cu-dropdown" :class="rootClass" :style="customStyle">
+		<!-- 标题条容器：本件只画这一条容器，条上的每个标题由 cu-dropdown-item 自绘并自带遮罩与面板（理由见脚本区「父子契约」段） -->
+		<view class="cu-dropdown__menu" :style="menuStyle">
+			<slot></slot>
+		</view>
+		<view v-if="borderBottom" class="cu-dropdown__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	//   那条通道要 options API 的实例树，本仓禁用 → 本件 change 属「按契约声明、本仓零触发」，同 Ccu-collapse:38 的 change/open/close 三条口径。
+	//
+	// 父子契约（本批的核心口径，与 cu-collapse / cu-tabs / cu-grid 同一族）：
+	// 本仓无父实例通道：全仓 `provide` / `inject` 命中 0（只在 cu-swipe-action 的注释里被提及），子件是父件 slot 的内容、编译作用域归使用者，父件收不到子件 emit。
+	// ⇒ 同 cu-grid-item / cu-radio 的先例改法：标题条的每个标题由子件自己渲染，父件退化成一条等分容器；
+	//   凡是落在标题上的父件 prop（activeStyle / inactiveStyle / titleSize / menuIcon / menuIconSize）与两个关闭开关（closeOnClickMask / closeOnClickSelf）
+	const props = defineProps({
+		// 不消费理由见文件头：标题由子件渲染，本仓无父实例通道，改由使用者镜像传给 cu-dropdown-item 同名 prop。
+		// 激活态样式对象
+		activeStyle: { type: String, default: '' },
+		// 未激活态样式对象
+		inactiveStyle: { type: String, default: '' },
+		// 点击遮罩是否关闭
+		closeOnClickMask: { type: Boolean, default: true },
+		// 点击自身是否关闭
+		closeOnClickSelf: { type: Boolean, default: true },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 高度
+		height: { type: Number, default: 40 },
+		// 是否显示底边框
+		borderBottom: { type: Boolean, default: false },
+		// 标题字号
+		titleSize: { type: Number, default: 14 },
+		// 圆角落在子件面板的下两角，「0」与「不传」在文本档下同义（同型处理见 Ccu-popup:41-43 的 round），且传带单位字符串是本契约的真实用法
+		// 圆角半径
+		borderRadius: { type: String, default: '' },
+		// 菜单图标
+		menuIcon: { type: String, default: 'arrow-down' },
+		// 菜单图标尺寸
+		menuIconSize: { type: Number, default: 14 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const menuStyle = computed((): string => {
+		const h = props.height
+		if (h > 0) {
+			return 'height: ' + (h * 2).toString() + 'rpx;'
+		}
+		return ''
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-dropdown {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+		flex-shrink: 0;
+		position: relative;
+	}
+
+	.cu-dropdown__menu {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+		width: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-dropdown__line {
+		height: 1px;
+		background-color: $cu-border-base;
+	}
+
+</style>

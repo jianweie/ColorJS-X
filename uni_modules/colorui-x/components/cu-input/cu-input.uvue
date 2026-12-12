@@ -1,0 +1,317 @@
+<template>
+	<view class="cu-input" :class="rootClass" :style="[customStyle, rootStyle]">
+		<view class="cu-input__content">
+			<view v-if="prefixIcon != ''" class="cu-input__content__prefix-icon">
+				<slot name="prefix">
+					<cu-icon :name="prefixIcon"></cu-icon>
+				</slot>
+			</view>
+			<view class="cu-input__content__field-wrapper">
+				<input
+					class="cu-input__content__field-wrapper__field"
+					:style="fieldStyle"
+					v-model="innerValue"
+					:type="type"
+					:password="passwordValue"
+					:disabled="fieldDisabled"
+					:maxlength="maxlength"
+					:placeholder="placeholder"
+					@focus="onFocus"
+					@blur="onBlur"
+					@confirm="onConfirm"
+					@keyboardheightchange="onKeyboardHeightChange"
+				/>
+			</view>
+			<view v-if="showClear" class="cu-input__content__clear" @tap="onClear">
+				<cu-icon name="cuIcon-close" size="24rpx"></cu-icon>
+			</view>
+			<view v-if="suffixIcon != ''" class="cu-input__content__subfix-icon">
+				<slot name="suffix">
+					<cu-icon :name="suffixIcon"></cu-icon>
+				</slot>
+			</view>
+		</view>
+		<view v-if="border == 'bottom'" class="cu-input__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 当前值
+		value: { type: String, default: '' },
+		// 类型
+		type: { type: String, default: 'text' },
+		// 「声明不绑」批次说明：本组件的 fixed / placeholderClass / placeholderStyle / confirmType / confirmHold / holdKeyboard / focus / autoBlur / disableDefaultPadding /
+		// 但「uni-app x 的 input 是否支持该属性」本仓零实测（全仓 grep `<input` → 0 命中）⇒ 一律只声明不绑，待真机逐条复验后再放开（见报告）
+		// 是否固定定位
+		fixed: { type: Boolean, default: false },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 禁用态颜色
+		disabledColor: { type: String, default: '#f5f7fa' },
+		// 是否可清空
+		clearable: { type: Boolean, default: false },
+		// 是否密码输入
+		password: { type: Boolean, default: false },
+		// 最大长度
+		maxlength: { type: Number, default: -1 },
+		// 占位提示文字
+		placeholder: { type: String, default: '' },
+		// 占位文字类名
+		placeholderClass: { type: String, default: 'input-placeholder' },
+		// 占位文字样式
+		placeholderStyle: { type: String, default: 'color: #c0c4cc' },
+		// 是否显示字数统计
+		showWordLimit: { type: Boolean, default: false },
+		// 确认按钮类型
+		confirmType: { type: String, default: 'done' },
+		// 是否按住确认
+		confirmHold: { type: Boolean, default: false },
+		// 是否保持键盘
+		holdKeyboard: { type: Boolean, default: false },
+		// 是否聚焦
+		focus: { type: Boolean, default: false },
+		// 是否自动失焦
+		autoBlur: { type: Boolean, default: false },
+		// 是否禁用默认内边距
+		disableDefaultPadding: { type: Boolean, default: false },
+		// 光标位置
+		cursor: { type: Number, default: -1 },
+		// 光标与键盘间距
+		cursorSpacing: { type: Number, default: 30 },
+		// 选中开始位置
+		selectionStart: { type: Number, default: -1 },
+		// 选中结束位置
+		selectionEnd: { type: Number, default: -1 },
+		// 键盘弹起时是否上推页面
+		adjustPosition: { type: Boolean, default: true },
+		// 输入框对齐方式
+		inputAlign: { type: String, default: 'left' },
+		// 字号
+		fontSize: { type: String, default: '30rpx' },
+		// 主色，写入内联样式
+		color: { type: String, default: '#303133' },
+		// 前缀图标
+		prefixIcon: { type: String, default: '' },
+		// 前缀图标样式对象
+		prefixIconStyle: { type: String, default: '' },
+		// 后缀图标
+		suffixIcon: { type: String, default: '' },
+		// 后缀图标样式对象
+		suffixIconStyle: { type: String, default: '' },
+		// 是否显示边框
+		border: { type: String, default: 'surround' },
+		// 是否只读
+		readonly: { type: Boolean, default: false },
+		// 形状
+		shape: { type: String, default: 'square' },
+		// 格式化函数
+		formatter: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否忽略输入法合成事件
+		ignoreCompositionEvent: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['input', 'change', 'blur', 'focus', 'confirm', 'clear', 'keyboardheightchange'])
+
+	const innerValue = ref(props.value)
+	const focused = ref(false)
+	// 失焦复位的延时定时器 ID；0 = 没有待执行的定时器（同 cu-number-keyboard 的 timerId 哨兵）
+	let blurTimerId: number = 0
+
+	watch((): string => props.value, (n: string) => {
+		if (n != innerValue.value) { innerValue.value = n }
+	})
+
+	watch((): string => innerValue.value, (n: string) => {
+		if (n == props.value) { return }
+		emit('input', n)
+		emit('change', n)
+	})
+
+	const passwordValue = computed((): boolean => {
+		return props.password || props.type == 'password'
+	})
+
+	const fieldDisabled = computed((): boolean => {
+		return props.disabled || props.readonly
+	})
+
+	const showClear = computed((): boolean => {
+		return props.clearable && !props.readonly && focused.value && innerValue.value != ''
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-input'
+		if (props.border == 'surround') { c = c + ' cu-input--border cu-input--radius' }
+		if (props.border == 'bottom') { c = c + ' cu-input--border-bottom cu-input--no-radius' }
+		c = c + ' cu-input--' + props.shape
+		if (props.border == 'none') { c = c + ' cu-input--no-padding' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		if (props.disabled) { return 'background-color:' + props.disabledColor + ';' }
+		return ''
+	})
+
+	const fieldStyle = computed((): string => {
+		return 'color:' + props.color + ';font-size:' + props.fontSize + ';text-align:' + props.inputAlign + ';'
+	})
+
+	function onFocus() {
+		focused.value = true
+		emit('focus')
+	}
+
+	function onBlur() {
+		emit('blur', innerValue.value)
+		if (blurTimerId != 0) { clearTimeout(blurTimerId) }
+		blurTimerId = setTimeout(() => {
+			focused.value = false
+			blurTimerId = 0
+		}, 50)
+	}
+
+	// 卸载时清掉待执行的复位，避免回调落到已销毁实例的 ref 上。
+	onUnmounted((): void => {
+		if (blurTimerId != 0) {
+			clearTimeout(blurTimerId)
+			blurTimerId = 0
+		}
+	})
+
+	function onConfirm() {
+		emit('confirm', innerValue.value)
+	}
+
+	function onClear() {
+		innerValue.value = ''
+		emit('clear')
+	}
+
+	// 类型取 builtin-dts native/UniInputKeyboardHeightChangeEvent.d.ts（detail.height / detail.duration 均为 number）
+	function onKeyboardHeightChange(e: UniInputKeyboardHeightChangeEvent) {
+		const payload: UTSJSONObject = { height: e.detail.height, duration: e.detail.duration }
+		emit('keyboardheightchange', payload)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-input {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex: 1;
+		flex-shrink: 1;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-input__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex: 1;
+		flex-shrink: 1;
+	}
+
+	.cu-input--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-border-base;
+	}
+
+	.cu-input--border-bottom {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.cu-input--radius,
+	.cu-input--square {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-input--no-radius {
+		border-radius: $cu-radius-none;
+	}
+
+	.cu-input--circle {
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-input--no-padding {
+		padding-top: $cu-space-0;
+		padding-bottom: $cu-space-0;
+		padding-left: $cu-space-0;
+		padding-right: $cu-space-0;
+	}
+
+	.cu-input__content__field-wrapper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		flex-shrink: 1;
+	}
+
+	.cu-input__content__field-wrapper__field {
+		flex: 1;
+		flex-shrink: 1;
+		font-size: $cu-font-size-md;
+		color: $cu-text-on-light;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-input__content__prefix-icon,
+	.cu-input__content__subfix-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-input__content__prefix-icon {
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-input__content__subfix-icon {
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-input__content__clear {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: $cu-space-base;
+		height: $cu-space-base;
+		border-radius: $cu-radius-round;
+		background-color: $cu-border-dark;
+		margin-left: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-input__line {
+		height: 1px;
+		background-color: $cu-border-base;
+		flex-shrink: 0;
+	}
+</style>

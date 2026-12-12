@@ -1,0 +1,13 @@
+import { AppConfig } from '../types/config.uts'
+import { releaseConfig } from './release.uts'
+import { validateAppConfig } from '../services/config-rules.uts'
+
+export const appConfig: AppConfig = releaseConfig
+
+export function getAppConfig(): AppConfig {
+	return appConfig
+}
+
+export function validateCurrentConfig(): string[] {
+	return validateAppConfig(appConfig)
+}

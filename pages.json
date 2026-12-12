@@ -1,0 +1,45 @@
+{
+	"pages": [
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "ColorJS-X"
+			}
+		},
+		{
+			"path": "pages/auth/login/index",
+			"style": { "navigationBarTitleText": "登录" }
+		},
+		{
+			"path": "pages/account/index",
+			"style": { "navigationBarTitleText": "账户" }
+		},
+		{
+			"path": "pages/content/index",
+			"style": { "navigationBarTitleText": "公开内容" }
+		},
+		{
+			"path": "pages/pro-login/index",
+			"style": { "navigationBarTitleText": "演示后台登录" }
+		},
+		{
+			"path": "pages/pro-account/index",
+			"style": { "navigationBarTitleText": "登录验证" }
+		}
+	],
+	"easycom": {
+		// 显式写出默认值：schema 见 HBuilderX/plugins/hbuilderx-language-services/jsservice/src/schemas/pagesSchemaUniAppx.json:16064
+		// （autoscan: boolean, defaultValue true，描述原文「自动扫描符合 components/组件名称/组件名称.vue/uvue 目录结构的组件」）
+		// 实测依据：pages/base/legacy-index.uvue 不写任何 import，编译产物 unpackage/cache/.app-android/src/pages/base/legacy-index.kt
+		// 内出现 CuButton/CuTag/CuCell/CuCellGroup/CuIcon —— 默认 autoscan 已覆盖 uni_modules/<插件>/components/ 形态，
+		// 故本仓不写 custom 正则（写错会静默不匹配，见推进表 T1-4「禁止发明」条）。
+		"autoscan": true
+	},
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "uni-app x",
+		"navigationBarBackgroundColor": "#F8F8F8",
+		"backgroundColor": "#F8F8F8"
+	},
+	"uniIdRouter": {}
+}

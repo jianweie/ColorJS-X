@@ -1,0 +1,78 @@
+// 为什么平铺点号 key 而不是嵌套对象：嵌套要逐层 getJSON、每层判 null，UTS 侧类型更绕；
+// 平铺一次 getString 到位，缺词还能直接拿 key 原样兜底。
+// 键名约定：<组件或域>.<用途>，camelCase（与 store 里 namespace 拼接口径一致）。
+
+export const zhHansPack: UTSJSONObject = {
+	// 通用
+	'common.cancel': '取消',
+	'common.confirm': '确认',
+	'common.ok': '确定',
+	'common.retry': '重试',
+	'common.select': '请选择',
+	'common.copy': '复制',
+	'common.copySuccess': '复制成功',
+	'common.copyFailed': '复制失败',
+	'common.noOptions': '无选项',
+
+	// 日历
+	'calendar.title': '日期选择',
+	'calendar.startText': '开始',
+	'calendar.endText': '结束',
+	'calendar.confirmDisabledText': '请选择结束日期',
+	'calendar.monthTitle': '{y}年{m}月',
+	'calendar.rangeLimit': '最多可选 {n} 天',
+	'calendar.week.0': '日',
+	'calendar.week.1': '一',
+	'calendar.week.2': '二',
+	'calendar.week.3': '三',
+	'calendar.week.4': '四',
+	'calendar.week.5': '五',
+	'calendar.week.6': '六',
+
+	// 验证码
+	'code.startText': '获取验证码',
+	'code.changeText': 'X秒重新获取',
+	'code.endText': '重新获取',
+
+	// 空状态（15 档 mode）
+	'empty.car': '购物车为空',
+	'empty.page': '页面不存在',
+	'empty.search': '没有搜索结果',
+	'empty.address': '没有收货地址',
+	'empty.wifi': '没有WiFi',
+	'empty.order': '订单为空',
+	'empty.coupon': '没有优惠券',
+	'empty.favor': '暂无收藏',
+	'empty.permission': '无权限',
+	'empty.history': '无历史记录',
+	'empty.news': '无新闻列表',
+	'empty.message': '消息列表为空',
+	'empty.list': '列表为空',
+	'empty.data': '数据为空',
+	'empty.comment': '暂无评论',
+
+	// 链接
+	'link.mpTips': '链接已复制，请在浏览器打开',
+
+	// 加载页
+	'loading.loadingText': '正在加载',
+
+	// 无网络
+	'noNetwork.tips': '哎呀，网络信号丢失',
+	'noNetwork.offline': '无网络连接',
+	'noNetwork.online': '网络已连接',
+
+	// 展开阅读
+	'readMore.closeText': '展开阅读全文',
+	'readMore.openText': '收起',
+
+	// 搜索
+	'search.placeholder': '请输入关键字',
+	'search.actionText': '搜索',
+
+	// 上传
+	'upload.video': '视频',
+	'upload.file': '文件',
+	'upload.maxSize': '图片大小不能超过 {n} MB',
+	'upload.maxCount': '最多还能选 {n} 张'
+}

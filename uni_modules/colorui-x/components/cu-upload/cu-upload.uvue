@@ -1,0 +1,647 @@
+<template>
+	<view class="cu-upload" :class="rootClass" :style="customStyle">
+		<view class="cu-upload__wrap">
+			<view
+				v-for="(item, index) in lists"
+				:key="index"
+				class="cu-upload__preview"
+				:style="tileStyle"
+				:hover-class="previewHoverClass"
+				@tap="onTileTap(item, index)"
+			>
+				<!-- 图片格（:10-20）：thumb 优先于 url（:12），mode 由 imageMode 透传（规则 10），格子尺寸由 width/height 内联给出（规则 12） -->
+				<image
+					v-if="isImageTile(item) && srcOf(item) != ''"
+					class="cu-upload__preview__image"
+					:src="srcOf(item)"
+					:mode="imageMode"
+					:style="tileStyle"
+				></image>
+				<view v-else class="cu-upload__preview__other" :style="tileStyle">
+					<text class="cu-upload__preview__other__text">{{ otherText(item) }}</text>
+				</view>
+				<view v-if="statusOf(item) == 'uploading' || statusOf(item) == 'failed'" class="cu-upload__status">
+					<text v-if="progressText(item) != ''" class="cu-upload__status__text">{{ progressText(item) }}</text>
+					<text v-if="messageOf(item) != ''" class="cu-upload__status__message">{{ messageOf(item) }}</text>
+					<view v-if="statusOf(item) == 'failed'" class="cu-upload__status__retry" :hover-class="retryHoverClass" @tap.stop="onRetry(item, index)">
+						<text class="cu-upload__status__retry__text">{{ t('common.retry') }}</text>
+					</view>
+				</view>
+				<view v-if="deleteVisible(item)" class="cu-upload__deletable" :hover-class="deleteHoverClass" @tap.stop="onDelete(index)">
+					<text class="cu-upload__deletable__glyph">✕</text>
+				</view>
+				<view v-if="statusOf(item) == 'success'" class="cu-upload__success">
+					<text class="cu-upload__success__glyph">✓</text>
+				</view>
+			</view>
+			<view
+				v-if="showAddTile"
+				class="cu-upload__button"
+				:style="tileStyle"
+				:hover-class="buttonHoverClass"
+				hover-stay-time="150"
+				@tap="onChooseTap"
+			>
+				<text class="cu-upload__button__glyph" :style="iconStyle">{{ uploadIcon }}</text>
+				<text v-if="uploadText != ''" class="cu-upload__button__text">{{ uploadText }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { numText } from '../../utils/number.uts'
+	import { cuT, cuTf } from '../../store/locale.uts'
+
+	// 模板不能直接调外部导入的函数（实测报「找不到名称 invoke」）⇒ 本地包一层别名，模板写 {{ t('common.retry') }}
+	const t = (key: string): string => cuT(key)
+	// 　　　　　⑤ 半透明遮罩只有 $cu-shadow-color 一条 rgba token 可用（缺口与 cu-album 同案），观感降级见样式段。
+
+	const props = defineProps({
+		// 接受的文件类型
+		accept: { type: String, default: 'image' },
+		// 拍照模式
+		capture: { type: Array, default: (): Array<any> => ['album', 'camera'] },
+		// 是否紧凑
+		compressed: { type: Boolean, default: true },
+		// 摄像头类型
+		camera: { type: String, default: 'back' },
+		// 最大时长
+		maxDuration: { type: Number, default: 60 },
+		// ⇒ 本仓把语义改成「真实字符」，默认值随之写成 '+'。属契约值改写，同批先例 cu-search:82-83（searchIcon）
+		// 上传图标
+		uploadIcon: { type: String, default: '+' },
+		// 上传图标颜色
+		uploadIconColor: { type: String, default: '' },
+		// 是否启用读取前校验
+		useBeforeRead: { type: Boolean, default: false },
+		// 文件读取后的回调配置
+		afterRead: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 读取前回调
+		beforeRead: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否预览原图
+		previewFullImage: { type: Boolean, default: true },
+		// 最大数量
+		maxCount: { type: Number, default: 52 },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 图片裁剪模式
+		imageMode: { type: String, default: 'aspectFill' },
+		// 名称
+		name: { type: String, default: '' },
+		// 非字符串元素直接忽略并一次性 cuWarn，全非法时回落默认；不再用 `as string` 硬转（运行时遇非串会抛 Kotlin 类型转换异常，P2-11）
+		// 尺寸类型
+		sizeType: { type: Array, default: (): Array<any> => ['original', 'compressed'] },
+		// 是否多选
+		multiple: { type: Boolean, default: false },
+		// 是否可删除
+		deletable: { type: Boolean, default: true },
+		// 最大尺寸
+		maxSize: { type: Number, default: 9007199254740991 },
+		// 文件列表
+		fileList: { type: Array, default: (): Array<any> => [] },
+		// 上传按钮文字
+		uploadText: { type: String, default: '' },
+		// 宽度
+		width: { type: Number, default: 80 },
+		// 高度
+		height: { type: Number, default: 0 },
+		// 是否预览图片
+		previewImage: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['delete', 'oversize', 'beforeRead', 'afterRead', 'retry', 'clickPreview'])
+
+	// （写法逐字照同批最新先例 cu-picker:137-141；限制 25 实测 customClass 通道在 App-uvue 取不到规则，声明仍保留跨端契约）
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// 本仓是 script setup + 受控 props ⇒ 用 computed 取代「watch 里写 data」这一形态（同 cu-search:117-126 用 watch 同步内层 ref 的改写族）；
+	const lists = computed((): UTSJSONObject[] => {
+		const out: UTSJSONObject[] = []
+		const src = props.fileList
+		for (let i: number = 0; i < src.length; i++) { out.push(src[i] as UTSJSONObject) }
+		return out
+	})
+
+	const showAddTile = computed((): boolean => {
+		if (props.disabled) { return false }
+		return lists.value.length < props.maxCount
+	})
+
+	// 规则 12：格子尺寸。附C 的已知缺口「无高度/最小宽度档」⇒ 尺寸只能由这两条 prop 的内联串给出（先例 cu-album:93-97）
+	const tileStyle = computed((): string => {
+		const w = (props.width * 2).toString() + 'rpx;'
+		if (props.height > 0) { return 'width:' + w + 'height:' + (props.height * 2).toString() + 'rpx;' }
+		return 'width:' + w + 'height:' + w
+	})
+
+	const iconStyle = computed((): string => {
+		if (props.uploadIconColor == '') { return '' }
+		return 'color:' + props.uploadIconColor + ';'
+	})
+
+	const previewHoverClass = computed((): string => {
+		return 'cu-upload__preview--hover'
+	})
+
+	const buttonHoverClass = computed((): string => {
+		return 'cu-upload__button--hover'
+	})
+
+	const deleteHoverClass = computed((): string => {
+		return 'cu-upload__deletable--hover'
+	})
+
+	const retryHoverClass = computed((): string => {
+		return 'cu-upload__status__retry--hover'
+	})
+
+	// 数字转串收口走 utils/number.uts 的 numText（体检 P3-1 收敛前是本文件内的同名函数）：
+	// UTS 的 number 在 Kotlin 侧可能是 Double，60.0.toString() 会带尾零
+
+	// fileList 元素取串：getString 取不到键返回 null（先例 cu-picker:170-172）
+	function strOf(item: UTSJSONObject, key: string): string {
+		const v: string | null = item.getString(key)
+		if (v == null) { return '' }
+		return v
+	}
+
+	// 元素取数：getNumber 取不到键返回 null ⇒ 本仓以 -1 作「无此键」哨兵（progress 与 size 的合法值都非负，见 progressText / splitByMaxSize）
+	function numOf(item: UTSJSONObject, key: string): number {
+		const v: number | null = item.getNumber(key)
+		if (v == null) { return -1 }
+		return v as number
+	}
+
+	// 规则 1：status 只认 pending / uploading / success / failed；异常表第 7 行「缺 status 按 success」⇒ 非四值之一（含空串）一律落 success
+	function statusOf(item: UTSJSONObject): string {
+		const s = strOf(item, 'status')
+		if (s == 'pending') { return 'pending' }
+		if (s == 'uploading') { return 'uploading' }
+		if (s == 'failed') { return 'failed' }
+		return 'success'
+	}
+
+	// 改按「元素自带 type 优先，其次看 accept 域」判（规则 2 的三值域已把 image/all 归为图片）
+	function isImageTile(item: UTSJSONObject): boolean {
+		const t = strOf(item, 'type')
+		if (t == 'image') { return true }
+		if (t == 'video') { return false }
+		return props.accept != 'video'
+	}
+
+	function srcOf(item: UTSJSONObject): string {
+		const t = strOf(item, 'thumb')
+		if (t != '') { return t }
+		return strOf(item, 'url')
+	}
+
+	function messageOf(item: UTSJSONObject): string {
+		return strOf(item, 'message')
+	}
+
+	// 规则 14 + C-10：progress 取 0—100 的整数并跟百分号；
+	function progressText(item: UTSJSONObject): string {
+		if (statusOf(item) != 'uploading') { return '' }
+		const raw = numOf(item, 'progress')
+		if (raw < 0) { return '' }
+		let p = raw
+		if (p > 100) { p = 100 }
+		if (p < 0) { p = 0 }
+		return numText(p) + '%'
+	}
+
+	// 与异常表第 8 行「url 为空 ⇒ 占位底色 + message 文本」共用该节点（两种情形都是「没图可显」）
+	function otherText(item: UTSJSONObject): string {
+		if (srcOf(item) == '') { return messageOf(item) }
+		if (props.accept == 'video') { return cuT('upload.video') }
+		return cuT('upload.file')
+	}
+
+	function deleteVisible(item: UTSJSONObject): boolean {
+		if (props.disabled) { return false }
+		if (statusOf(item) == 'uploading') { return false }
+		const raw: boolean | null = item.getBoolean('deletable')
+		let d = props.deletable
+		if (raw != null) { d = raw as boolean }
+		return props.deletable || d
+	}
+
+	// 六条事件的载荷都在调用点就地组三键 { file, name, index }（index 一律取当前 fileList 长度或删除项索引），不再单独留 getDetail 档
+
+	function previewUrls(): string[] {
+		const out: string[] = []
+		const src = lists.value
+		for (let i: number = 0; i < src.length; i++) {
+			const it = src[i]
+			if (isImageTile(it) && srcOf(it) != '') { out.push(srcOf(it)) }
+		}
+		return out
+	}
+
+	// 为什么写成 computed 而不是 `function strList(src)` 传参：`type: Array` 的 prop 读出来是 UTSArray<Any?>，
+	// 既当不了形参写的 `any[]`、也当不了 `Array<any>`（两者都编译成 UTSArray<Any>）⇒ 第 82/83 轮在三处传参点连续报 error17 类型不匹配。
+	// 先在组件内部落一条 Array<string> 计算值，再把计算值透给 uni API，传参面就只剩同型赋值。
+	// 非字符串元素忽略并一次性告警：`as string` 在 Android 侧会抛类型转换异常（P2-11）
+	let warnedCapture = false
+	let warnedSizeType = false
+
+	const captureList = computed((): Array<string> => {
+		const out: Array<string> = []
+		const src = props.capture
+		let dropped = false
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (typeof v == 'string') {
+				out.push(v as string)
+			} else {
+				dropped = true
+			}
+		}
+		if (dropped && !warnedCapture) {
+			warnedCapture = true
+			cuWarn('[cu-upload] capture 含非字符串元素，已忽略')
+		}
+		// 回落条件 2026-10-27 收紧（体检 P2-4）：空数组（含使用者显式传 []）一律回落到系统默认，
+		// 否则会把 sourceType: [] as Array<any> 交给 chooseImage/chooseVideo（语义为「没有可选来源」）
+		if (out.length == 0) {
+			return ['album', 'camera']
+		}
+		return out
+	})
+
+	const sizeTypeList = computed((): Array<string> => {
+		const out: Array<string> = []
+		const src = props.sizeType
+		let dropped = false
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (typeof v == 'string') {
+				out.push(v as string)
+			} else {
+				dropped = true
+			}
+		}
+		if (dropped && !warnedSizeType) {
+			warnedSizeType = true
+			cuWarn('[cu-upload] sizeType 含非字符串元素，已忽略')
+		}
+		// 回落条件同 captureList（2026-10-27 体检 P2-4）：空数组回落默认档，不把 sizeType: [] as Array<any> 交给系统
+		if (out.length == 0) {
+			return ['original', 'compressed']
+		}
+		return out
+	})
+
+	// ⇒ 该分支按任务书口径降级为「直接把文件视为通过」，门恒开；同名 @beforeRead 事件仍照规则 17 发出，载荷 = 本次选中的文件列表 + name + index，
+	//   宿主要拦就在 @beforeRead/@afterRead 里自己决定回不回写 fileList（组件不内置上传，规则 7）
+	// ③ 异常表第 4 行「beforeRead 返回 false / 抛异常 ⇒ 丢弃本批」两行在本件不适用：不执行函数 prop ⇒ 没有返回 false 与抛异常的入口
+	function gateBeforeRead(files: UTSJSONObject[]): boolean {
+		if (!props.useBeforeRead) { return true }
+		const payload: UTSJSONObject = { file: files, name: props.name, index: props.fileList.length }
+		emit('beforeRead', payload)
+		return true
+	}
+
+	// 小数位走整数取余拼串，不让 Kotlin 的 Double.toString 把 1.0 打成尾巴（同 numText 的收口理由）；不足 0.01 MB 的极小上限只显整数位
+	function maxSizeMbText(): string {
+		const base = 1048576
+		const w = Math.floor(props.maxSize / base)
+		const rest = props.maxSize - w * base
+		if (rest <= 0) { return numText(w) }
+		return numText(w) + '.' + numText(Math.floor(rest * 100 / base))
+	}
+
+	// 缺 size 键（numOf 给 -1）⇒ 按不限处理，与本件「不限大小」哨兵同向
+	function splitByMaxSize(files: UTSJSONObject[]): UTSJSONObject[] {
+		const pass: UTSJSONObject[] = []
+		const over: UTSJSONObject[] = []
+		for (let i: number = 0; i < files.length; i++) {
+			if (numOf(files[i], 'size') > props.maxSize) { over.push(files[i]) } else { pass.push(files[i]) }
+		}
+		if (over.length > 0) {
+			const payload: UTSJSONObject = { file: over, name: props.name, index: props.fileList.length }
+			emit('oversize', payload)
+			// 异常表第 3 行的提示原文「图片大小不能超过 N MB」；toast 先例 cu-no-network:97 / cu-tooltip:117
+			uni.showToast({ title: cuTf('upload.maxSize', 'n', maxSizeMbText()) })
+		}
+		return pass
+	}
+
+	// 选图回调之后的统一管线：截断 → beforeRead 门 → maxSize 过滤 → afterRead 函数 + @afterRead
+	// 交互流程 2 的「通过的文件以 status:'pending' 追加进 fileList」由宿主完成（规则 1 受控数组 + 规则 7 组件不内置上传）⇒ 本件不写 fileList，载荷只给原始文件对象
+	function processFiles(files: UTSJSONObject[]): void {
+		const remain = props.maxCount - props.fileList.length
+		if (remain <= 0) { return }
+		let kept = files
+		// 异常表第 2 行：单次选择数超过剩余可选数 ⇒ 截断 + @oversize（带被丢弃的尾巴）+ toast「最多还能选 N 张」
+		if (files.length > remain) {
+			const dropped: UTSJSONObject[] = []
+			const head: UTSJSONObject[] = []
+			for (let i: number = 0; i < files.length; i++) {
+				if (i < remain) { head.push(files[i]) } else { dropped.push(files[i]) }
+			}
+			kept = head
+			const payload: UTSJSONObject = { file: dropped, name: props.name, index: props.fileList.length }
+			emit('oversize', payload)
+			uni.showToast({ title: cuTf('upload.maxCount', 'n', numText(remain)) })
+		}
+		if (kept.length == 0) { return }
+		if (!gateBeforeRead(kept)) { return }
+		const pass = splitByMaxSize(kept)
+		if (pass.length == 0) { return }
+		// 规则 7 + 规则 17：afterRead 是函数型 prop，本仓不执行（见该 prop 的注）⇒ 文件列表改由同名 @afterRead 事件承载；
+		const payload: UTSJSONObject = { file: pass, name: props.name, index: props.fileList.length }
+		emit('afterRead', payload)
+	}
+
+	// tempFiles 的 path/size 两条字段是规则 4 比大小的唯一数据源（SDK :107-179 的 ChooseImageTempFile；name/type 两条仅 H5 有 ⇒ 不读）
+	function onChosen(res: ChooseImageSuccess): void {
+		const files: UTSJSONObject[] = []
+		const tf = res.tempFiles
+		for (let i: number = 0; i < tf.length; i++) {
+			const f = tf[i]
+			const one: UTSJSONObject = { type: 'image', url: f.path, thumb: f.path, size: f.size }
+			files.push(one)
+		}
+		processFiles(files)
+	}
+
+	function onChosenVideo(res: ChooseVideoSuccess): void {
+		const one: UTSJSONObject = { type: 'video', url: res.tempFilePath, size: res.size }
+		const files: UTSJSONObject[] = [one]
+		processFiles(files)
+	}
+
+	// 规则 13：camera / compressed / maxDuration 三条只走 chooseVideo。
+	// 2026-10-27 真机验过 chooseVideo（U-7）：相册选视频走 success（tempFilePath/size 有值）、取消回调 fail 1101001 "user cancel"；
+	function chooseVideoByCamera(cam: string): void {
+		const src = captureList.value
+		// fail 回调 2026-10-27 补（体检 P2-4）：口径同 chooseImage（只记日志、不 toast、不发事件、不改 fileList）
+		if (cam == 'front') {
+			uni.chooseVideo({
+				sourceType: src,
+				compressed: props.compressed,
+				maxDuration: props.maxDuration,
+				camera: 'front',
+				success: (res: ChooseVideoSuccess) => { onChosenVideo(res) },
+				fail: (err: ChooseVideoFail) => {
+					cuWarn('[cu-upload] chooseVideo(front) 失败: ' + err.errMsg)
+				}
+			})
+			return
+		}
+		uni.chooseVideo({
+			sourceType: src,
+			compressed: props.compressed,
+			maxDuration: props.maxDuration,
+			camera: 'back',
+			success: (res: ChooseVideoSuccess) => { onChosenVideo(res) },
+			fail: (err: ChooseVideoFail) => {
+				cuWarn('[cu-upload] chooseVideo(back) 失败: ' + err.errMsg)
+			}
+		})
+	}
+
+	// 本版只补 fail 日志用于诊断：不 toast、不发事件、不改 fileList，异常表口径不变。
+	function onChooseTap() {
+		if (props.disabled) { return }
+		if (!showAddTile.value) { return }
+		if (props.accept == 'video') {
+			chooseVideoByCamera(props.camera)
+			return
+		}
+		const remain = props.maxCount - props.fileList.length
+		if (remain <= 0) { return }
+		let count = 1
+		if (props.multiple) { count = Math.min(remain, 9) }
+		uni.chooseImage({
+			count: count,
+			sourceType: captureList.value,
+			sizeType: sizeTypeList.value,
+			success: (res: ChooseImageSuccess) => { onChosen(res) },
+			fail: (err: ChooseImageFail) => {
+				cuWarn('[cu-upload] chooseImage 失败: ' + err.errMsg)
+			}
+		})
+	}
+
+	// 规则 14 + C-08：点「重试」只发 @retry（带该项索引），不改 fileList —— 重发由宿主做（规则 7）
+	function onRetry(item: UTSJSONObject, index: number) {
+		const payload: UTSJSONObject = { file: item, name: props.name, index: index }
+		emit('retry', payload)
+	}
+
+	function onDelete(index: number) {
+		const payload: UTSJSONObject = { name: props.name, index: index, file: props.fileList[index] as UTSJSONObject }
+		emit('delete', payload)
+	}
+
+	// 再过规则 9 的预览门（previewImage && previewFullImage，规则 15 的 disabled 另拦一道）与规则 10 的图片门
+	function onTileTap(item: UTSJSONObject, index: number) {
+		const payload: UTSJSONObject = { file: item, name: props.name, index: index }
+		emit('clickPreview', payload)
+		if (!props.previewImage || !props.previewFullImage || props.disabled) { return }
+		if (!isImageTile(item)) { return }
+		const cu = srcOf(item)
+		if (cu == '') { return }
+		// 本版只补 fail 日志用于诊断。
+		// uni.previewImage 的对象字面量入参在 cu-album:123-126 已有先例，current 传 string 属真机判定项
+		uni.previewImage({
+			current: cu,
+			urls: previewUrls(),
+			fail: () => { cuWarn('[cu-upload] previewImage 失败') }
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-upload {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cu-upload__wrap {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.cu-upload__preview {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		overflow: hidden;
+		flex-shrink: 0;
+		border-radius: $cu-radius-base;
+		margin-right: $cu-space-sm;
+		margin-bottom: $cu-space-sm;
+	}
+
+	.cu-upload__preview__image {
+		flex-shrink: 0;
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-upload__preview__other {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		background-color: $cu-bg-page;
+	}
+
+	.cu-upload__preview__other__text {
+		font-size: $cu-font-size-sm;
+		margin-top: $cu-space-xs;
+		text-align: center;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-upload__status {
+		display: flex;
+		flex-direction: column;
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		align-items: center;
+		justify-content: center;
+		background-color: $cu-shadow-color;
+	}
+
+	.cu-upload__status__text {
+		font-size: $cu-font-size-sm;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	.cu-upload__status__message {
+		font-size: $cu-font-size-sm;
+		margin-top: $cu-space-xs;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	.cu-upload__status__retry {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-top: $cu-space-xs;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		border-radius: $cu-radius-round;
+		background-color: $cu-color-blue;
+	}
+
+	.cu-upload__status__retry__text {
+		font-size: $cu-font-size-xs;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	/* 按下态：蓝底改中性灰档（无更深的蓝 token，$cu-color-gray 会把反白文本吃掉，故取 $cu-color-grey） */
+	.cu-upload__status__retry--hover {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-upload__deletable {
+		display: flex;
+		flex-direction: row;
+		position: absolute;
+		top: 0;
+		right: 0;
+		align-items: center;
+		justify-content: center;
+		padding-left: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		background-color: $cu-text-main;
+		border-bottom-left-radius: $cu-radius-round;
+		z-index: $cu-z-raised;
+	}
+
+	.cu-upload__deletable__glyph {
+		font-size: $cu-font-size-sm;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	/* 按下态：深灰底改浅一档的 $cu-color-gray（只改自己节点的底色；文字色不继承，限制说明 第 24 条） */
+	.cu-upload__deletable--hover {
+		background-color: $cu-color-gray;
+	}
+
+	.cu-upload__success {
+		display: flex;
+		flex-direction: row;
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		align-items: center;
+		justify-content: center;
+		padding-left: $cu-space-xs;
+		padding-top: $cu-space-xs;
+		background-color: $cu-color-green;
+	}
+
+	.cu-upload__success__glyph {
+		font-size: $cu-font-size-sm;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	.cu-upload__button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		border-radius: $cu-radius-base;
+		margin-right: $cu-space-sm;
+		margin-bottom: $cu-space-sm;
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-upload__button__glyph {
+		font-size: $cu-font-size-xl;
+		text-align: center;
+		color: $cu-border-dark;
+	}
+
+	.cu-upload__button__text {
+		font-size: $cu-font-size-sm;
+		margin-top: $cu-space-xs;
+		text-align: center;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-upload__button--hover {
+		background-color: $cu-bg-grey-light;
+	}
+
+	.cu-upload__preview--hover {
+		background-color: $cu-bg-grey-light;
+	}
+</style>

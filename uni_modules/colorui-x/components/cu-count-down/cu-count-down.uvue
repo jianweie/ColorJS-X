@@ -1,0 +1,144 @@
+<template>
+	<view :class="rootClass" :style="[customStyle]">
+		<slot>
+			<text class="cu-count-down__text">{{ displayText }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { padZero } from '../../utils/number.uts'
+	// 语义等价（同间隔、同 endTime-Date.now() 剩余量算法、同 isSameSecond 更新门、同归零即停），收益是卸载只需清一个 id、不留悬挂递归链。
+	// ⚠️ setInterval / clearInterval / onMounted / onUnmounted 在本仓组件内零先例（26 件已交付组件 0 命中，生命周期仅 App.uvue 页面侧用过）→ 全列需真机验证项。
+	const props = defineProps({
+		// 时间
+		time: { type: Number, default: 0 },
+		// 格式化函数
+		format: { type: String, default: 'HH:mm:ss' },
+		// 是否自动开始
+		autoStart: { type: Boolean, default: true },
+		// 是否毫秒
+		millisecond: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'finish'])
+
+	const displayText = ref('0')
+	let running: boolean = false
+	let remainTime: number = 0
+	let endTime: number = 0
+	let timerId: number = 0
+
+	const rootClass = computed((): string => {
+		let c = 'cu-count-down'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 补零走 utils/number.uts 的 padZero（体检 P3-1 收敛前是本文件内的同名函数，逐字相同）
+	function formatTime(remain: number): string {
+		const days = Math.floor(remain / 86400000)
+		let hours = Math.floor((remain % 86400000) / 3600000)
+		let minutes = Math.floor((remain % 3600000) / 60000)
+		let seconds = Math.floor((remain % 60000) / 1000)
+		let milliseconds = Math.floor(remain % 1000)
+		let f = props.format
+		if (f.indexOf('DD') == -1) { hours = hours + days * 24 } else { f = f.replace('DD', padZero(days, 2)) }
+		if (f.indexOf('HH') == -1) { minutes = minutes + hours * 60 } else { f = f.replace('HH', padZero(hours, 2)) }
+		if (f.indexOf('mm') == -1) { seconds = seconds + minutes * 60 } else { f = f.replace('mm', padZero(minutes, 2)) }
+		if (f.indexOf('ss') == -1) { milliseconds = milliseconds + seconds * 1000 } else { f = f.replace('ss', padZero(seconds, 2)) }
+		return f.replace('SSS', padZero(milliseconds, 3))
+	}
+
+	function isSameSecond(a: number, b: number): boolean {
+		return Math.floor(a / 1000) == Math.floor(b / 1000)
+	}
+
+	function clearTimer() {
+		if (timerId != 0) {
+			clearInterval(timerId)
+			timerId = 0
+		}
+	}
+
+	function pause() {
+		running = false
+		clearTimer()
+	}
+
+	function setRemainTime(remain: number) {
+		remainTime = remain
+		const data: UTSJSONObject = {
+			days: Math.floor(remain / 86400000),
+			hours: Math.floor((remain % 86400000) / 3600000),
+			minutes: Math.floor((remain % 3600000) / 60000),
+			seconds: Math.floor((remain % 60000) / 1000),
+			milliseconds: Math.floor(remain % 1000)
+		}
+		emit('change', data)
+		displayText.value = formatTime(remain)
+		if (remain <= 0) {
+			pause()
+			emit('finish')
+		}
+	}
+
+	function tick() {
+		const remain = Math.max(endTime - Date.now(), 0)
+		if (props.millisecond) {
+			setRemainTime(remain)
+		} else if (isSameSecond(remain, remainTime) || remain == 0) {
+			setRemainTime(remain)
+		}
+		if (remainTime == 0) { pause() }
+	}
+
+	function start() {
+		if (running) { return }
+		running = true
+		endTime = Date.now() + remainTime
+		clearTimer()
+		let interval: number = 30
+		if (props.millisecond) { interval = 50 }
+		timerId = setInterval((): void => { tick() }, interval)
+	}
+
+	function reset() {
+		pause()
+		remainTime = props.time
+		setRemainTime(remainTime)
+		if (props.autoStart) { start() }
+	}
+
+	watch((): number => props.time, (n: number) => { reset() })
+
+	onMounted((): void => { reset() })
+	onUnmounted((): void => { clearTimer() })
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-count-down {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		/* 父级为列向 flex 时不被拉满整行（同 Ccu-tag:120-124 的口径） */
+		align-self: flex-start;
+	}
+
+	.cu-count-down__text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+		flex-shrink: 1;
+	}
+</style>

@@ -1,0 +1,304 @@
+<template>
+	<view class="cu-radio" :class="rootClass" :style="customStyle">
+		<view class="cu-radio__icon-wrap" :class="boxClass" :style="boxStyle" @tap.stop="onIconTap">
+			<slot name="icon">
+				<cu-icon v-if="isChecked" name="cuIcon-check" :size="elIconSize"></cu-icon>
+			</slot>
+		</view>
+		<slot>
+			<text class="cu-radio__text" :class="textClass" :style="textStyle" @tap.stop="onLabelTap">{{ label }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 　本仓已接通 provide/inject（P1-3）：接入 cu-radio-group 时选中态改由组的 value 推导，`checked` 只在独立使用时生效。
+	// 　保留该 prop 是为了让独立使用与旧用法零迁移（demo 页的独立示例仍可直接绑 checked）。
+	// 　单选互斥由组持有唯一 value 保证（子件点击经注入回调把 name 交回组）。
+	// 　　本仓按声明侧的 String + 空串实现，且与 Ccu-button:48 同因不消费（cu-icon 的 color 有硬编码默认值，传空串拼出非法 CSS）
+	// 本组件不写 watch（同批 Ccu-input:116-118 已确立 watch 先例，但此处不需要）：选中态是纯受控的 computed 派生（见下方 isChecked），
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 形状
+		shape: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 标签是否禁用
+		labelDisabled: { type: Boolean, default: false },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: String, default: '' },
+		// 标签字号
+		labelSize: { type: String, default: '' },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 尺寸档
+		size: { type: String, default: '' },
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 标签文字颜色
+		labelColor: { type: String, default: '' },
+		// 是否选中
+		checked: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	// ============ 组下发通道（P1-3） ============
+	// 组（cu-radio-group）provide 11 个 getter/回调；子件是组的 slot 内容，跨 slot 的 inject 解析已由探针验证。
+	// 每个注入项都可能为 null（独立使用时无人 provide），UTS 不允许对可空函数直接调用，故逐个判空后再调。
+	const groupGetValue = inject('cu-radio-group-value') as (() => string) | null
+	const groupToggle = inject('cu-radio-group-toggle') as ((name: string) => void) | null
+	const groupIsDisabled = inject('cu-radio-group-disabled') as (() => boolean) | null
+	const groupGetShape = inject('cu-radio-group-shape') as (() => string) | null
+	const groupGetActiveColor = inject('cu-radio-group-active-color') as (() => string) | null
+	const groupGetInactiveColor = inject('cu-radio-group-inactive-color') as (() => string) | null
+	const groupGetSize = inject('cu-radio-group-size') as (() => string) | null
+	const groupGetIconSize = inject('cu-radio-group-icon-size') as (() => string) | null
+	const groupGetLabelSize = inject('cu-radio-group-label-size') as (() => string) | null
+	const groupGetLabelColor = inject('cu-radio-group-label-color') as (() => string) | null
+	const groupIsLabelDisabled = inject('cu-radio-group-label-disabled') as (() => boolean) | null
+
+	// 「受组管理」= 有组注入且自身 name 非空（name 是组 value 的比对键）；
+	// name 为空的子件在组内退回独立模式：用自身 checked prop 与 change 事件，不参与组选择
+	function inGroup(): boolean {
+		return groupGetValue != null && props.name != ''
+	}
+
+	function readGroupValue(): string {
+		if (groupGetValue == null) { return '' }
+		const fn: (() => string) = groupGetValue as (() => string)
+		return fn()
+	}
+
+	function readGroupShape(): string {
+		if (groupGetShape == null) { return '' }
+		const fn: (() => string) = groupGetShape as (() => string)
+		return fn()
+	}
+
+	function readGroupActiveColor(): string {
+		if (groupGetActiveColor == null) { return '' }
+		const fn: (() => string) = groupGetActiveColor as (() => string)
+		return fn()
+	}
+
+	function readGroupInactiveColor(): string {
+		if (groupGetInactiveColor == null) { return '' }
+		const fn: (() => string) = groupGetInactiveColor as (() => string)
+		return fn()
+	}
+
+	function readGroupSize(): string {
+		if (groupGetSize == null) { return '' }
+		const fn: (() => string) = groupGetSize as (() => string)
+		return fn()
+	}
+
+	function readGroupIconSize(): string {
+		if (groupGetIconSize == null) { return '' }
+		const fn: (() => string) = groupGetIconSize as (() => string)
+		return fn()
+	}
+
+	function readGroupLabelSize(): string {
+		if (groupGetLabelSize == null) { return '' }
+		const fn: (() => string) = groupGetLabelSize as (() => string)
+		return fn()
+	}
+
+	function readGroupLabelColor(): string {
+		if (groupGetLabelColor == null) { return '' }
+		const fn: (() => string) = groupGetLabelColor as (() => string)
+		return fn()
+	}
+
+	function readGroupDisabled(): boolean {
+		if (groupIsDisabled == null) { return false }
+		const fn: (() => boolean) = groupIsDisabled as (() => boolean)
+		return fn()
+	}
+
+	function readGroupLabelDisabled(): boolean {
+		if (groupIsLabelDisabled == null) { return false }
+		const fn: (() => boolean) = groupIsLabelDisabled as (() => boolean)
+		return fn()
+	}
+
+	// 接入组时「name 与组 value 相等」即为选中；独立使用时取 checked prop。空 name 在组内不参与比对（否则未选时全员命中）。
+	const isChecked = computed((): boolean => {
+		if (inGroup()) {
+			if (props.name == '') { return props.checked }
+			return readGroupValue() == props.name
+		}
+		return props.checked
+	})
+
+	const effectiveDisabled = computed((): boolean => {
+		if (props.disabled) { return true }
+		return readGroupDisabled()
+	})
+
+	const effectiveLabelDisabled = computed((): boolean => {
+		if (props.labelDisabled) { return true }
+		return readGroupLabelDisabled()
+	})
+
+	const DEFAULT_BOX_SIZE = '42rpx'
+
+	const DEFAULT_ICON_SIZE = '24rpx'
+
+	const rootClass = computed((): string => {
+		let c = 'cu-radio'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 本仓顺序为「子件显式 shape > 组 shape > 子件兜底 circle」
+	const elShape = computed((): string => {
+		if (props.shape != '') { return props.shape }
+		const g: string = readGroupShape()
+		if (g != '') { return g }
+		return 'circle'
+	})
+
+	const boxClass = computed((): string => {
+		let c = 'cu-radio__icon-wrap'
+		c = c + ' cu-radio__icon-wrap--' + elShape.value
+		if (isChecked.value) { c = c + ' cu-radio__icon-wrap--checked' }
+		if (effectiveDisabled.value) { c = c + ' cu-radio__icon-wrap--disabled' }
+		return c
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-radio__text'
+		if (effectiveDisabled.value) { c = c + ' cu-radio__text--disabled' }
+		return c
+	})
+
+	const elIconSize = computed((): string => {
+		if (props.iconSize != '') { return props.iconSize }
+		const g: string = readGroupIconSize()
+		if (g != '') { return g }
+		return DEFAULT_ICON_SIZE
+	})
+
+	// 盒子边长：子件显式 size > 组 size（Number → rpx 串）> 兜底 42rpx
+	const elBoxSize = computed((): string => {
+		if (props.size != '') { return props.size }
+		const g: string = readGroupSize()
+		if (g != '') { return g }
+		return DEFAULT_BOX_SIZE
+	})
+
+	const boxStyle = computed((): string => {
+		let s = 'width:' + elBoxSize.value + ';height:' + elBoxSize.value + ';'
+		if (isChecked.value) {
+			const active: string = props.activeColor != '' ? props.activeColor : readGroupActiveColor()
+			if (active != '') { s = s + 'background-color:' + active + ';border-color:' + active + ';' }
+		} else {
+			const inactive: string = props.inactiveColor != '' ? props.inactiveColor : readGroupInactiveColor()
+			if (inactive != '') { s = s + 'border-color:' + inactive + ';' }
+		}
+		return s
+	})
+
+	const textStyle = computed((): string => {
+		let s = ''
+		const size: string = props.labelSize != '' ? props.labelSize : readGroupLabelSize()
+		if (size != '') { s = s + 'font-size:' + size + ';' }
+		const color: string = props.labelColor != '' ? props.labelColor : readGroupLabelColor()
+		if (color != '') { s = s + 'color:' + color + ';' }
+		return s
+	})
+
+	// 接入组时「调 parent.unCheckedOther」（:228-233）改走注入的 toggleChild —— 组的唯一 value 一改，其余项自然熄灭
+	// 定义位置必须在两个 tap 之前：uts→Kotlin 的局部函数必须先声明后调用（实测编译报 找不到名称）
+	function choose() {
+		if (isChecked.value) { return }
+		if (inGroup()) {
+			if (props.name == '' || groupToggle == null) { return }
+			const fn: ((name: string) => void) = groupToggle as ((name: string) => void)
+			fn(props.name)
+		}
+		emit('change', props.name)
+	}
+
+	function onIconTap() {
+		if (effectiveDisabled.value) { return }
+		choose()
+	}
+
+	function onLabelTap() {
+		if (effectiveDisabled.value || effectiveLabelDisabled.value) { return }
+		choose()
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-radio {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 1;
+	}
+
+	.cu-radio__icon-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		margin-right: $cu-space-xs;
+		border-style: solid;
+		border-width: 1px;
+		/* 未选中：底为白（:156 内联 fallback 白字面量 → 白 token），描边取 :243 的就近档 $cu-border-dark */
+		background-color: $cu-bg-surface;
+		border-color: $cu-border-dark;
+	}
+
+	.cu-radio__icon-wrap--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-radio__icon-wrap--square {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-radio__icon-wrap--checked {
+		background-color: $cu-color-blue;
+		border-color: $cu-color-blue;
+	}
+
+	.cu-radio__icon-wrap--disabled {
+		background-color: $cu-bg-page;
+		border-color: $cu-border-dark;
+	}
+
+	.cu-radio__text {
+		flex-shrink: 1;
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-radio__text--disabled {
+		color: $cu-border-dark;
+	}
+</style>

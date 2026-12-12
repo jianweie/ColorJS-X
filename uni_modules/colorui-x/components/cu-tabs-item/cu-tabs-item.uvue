@@ -1,0 +1,24 @@
+<template>
+	<swiper-item>
+		<slot />
+	</swiper-item>
+</template>
+
+<script setup lang="uts">
+	// 后两个实例保留占位高度但内容子树不渲染 ⇒ 本件仅在 <swiper> 内可用；demo 形态一已按 D1:110 预案改挂 swiper。
+
+	const props = defineProps({
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../theme/token.scss';
+</style>

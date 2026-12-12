@@ -1,0 +1,56 @@
+// 本文件就是 cu-cell / cu-notice-bar 两处逐字重复四分支（体检 E9）的收敛形态。
+// 为什么日志前缀统一 `[colorui-x]`：工具层不冒充组件名（待裁定 6 已定），组件名由调用方写进文案。
+// 未实测项：无。`encodeURIComponent` 返回可空串、`UTSJSONObject.keys` 枚举均经 U1 探针 G5 实测
+import { cuWarn } from './logger.uts'
+
+// url 空串直接 return；type 只认四档，其余值静默不跳（与组件原实现的 else-if 链同义）。
+export function openPage(url: string, type: string = 'navigateTo'): void {
+	if (url == '') {
+		return
+	}
+	if (type == 'navigateTo') {
+		uni.navigateTo({ url: url, fail: () => { cuWarn('[colorui-x] navigateTo 失败: ' + url) } })
+	} else if (type == 'redirectTo') {
+		uni.redirectTo({ url: url, fail: () => { cuWarn('[colorui-x] redirectTo 失败: ' + url) } })
+	} else if (type == 'switchTab') {
+		uni.switchTab({ url: url, fail: () => { cuWarn('[colorui-x] switchTab 失败: ' + url) } })
+	} else if (type == 'reLaunch') {
+		uni.reLaunch({ url: url, fail: () => { cuWarn('[colorui-x] reLaunch 失败: ' + url) } })
+	}
+}
+
+// params 为空对象时返回不带 `?` 的原 path。
+export function buildUrl(path: string, params: UTSJSONObject): string {
+	const keys = UTSJSONObject.keys(params)
+	let query = ''
+	for (let i = 0; i < keys.length; i++) {
+		const key = keys[i]
+		const raw = params[key]
+		const value = raw == null ? '' : raw.toString()
+		const encKeyN = encodeURIComponent(key)
+		const encValueN = encodeURIComponent(value)
+		const encKey = encKeyN == null ? key : encKeyN!
+		const encValue = encValueN == null ? value : encValueN!
+		if (query != '') {
+			query = query + '&'
+		}
+		query = query + encKey + '=' + encValue
+	}
+	if (query == '') {
+		return path
+	}
+	return path + '?' + query
+}
+
+// 从 onLoad 的 options 取值；缺失、null、空串一律回落 fallback（不抛）。
+export function getQuery(options: OnLoadOptions, key: string, fallback: string = ''): string {
+	const v = options[key]
+	if (v == null) {
+		return fallback
+	}
+	const s = v!
+	if (s == '') {
+		return fallback
+	}
+	return s
+}

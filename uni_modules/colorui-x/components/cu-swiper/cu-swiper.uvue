@@ -1,0 +1,253 @@
+<template>
+	<view class="cu-swiper" :class="rootClass" :style="[customStyle, rootStyle]">
+		<view v-if="loading" class="cu-swiper__loading" :style="boxStyle"></view>
+		<swiper
+			v-else
+			class="cu-swiper__wrapper"
+			:style="boxStyle"
+			:indicator-dots="false"
+			:autoplay="autoplay"
+			:circular="circular"
+			:interval="interval"
+			:duration="duration"
+			:current="current"
+			:current-item-id="currentItemId"
+			@change="onChange"
+		>
+			<swiper-item v-for="(item, index) in list" :key="index" class="cu-swiper__item">
+				<view class="cu-swiper__body" :style="boxStyle" @tap="onClick(index)">
+					<image class="cu-swiper__image" :src="itemSource(item)" :mode="imageMode" :style="imageStyle"></image>
+					<text v-if="showTitle && itemTitle(item) != ''" class="cu-swiper__title">{{ itemTitle(item) }}</text>
+				</view>
+			</swiper-item>
+		</swiper>
+		<view class="cu-swiper__indicator" :style="indicatorStyle">
+			<slot name="indicator">
+				<cu-swiper-indicator
+					v-if="!loading && indicator && !showTitle"
+					:length="listLength"
+					:current="currentIndex"
+					:indicatorActiveColor="indicatorActiveColor"
+					:indicatorInactiveColor="indicatorInactiveColor"
+					:indicatorMode="indicatorMode"
+				></cu-swiper-indicator>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 与 swiper-item.json / image.json / globalAttributes.json 的 uniPlatform.app.android.unixVer 字段（"x" = App-Android 不支持）；
+	import CuSwiperIndicator from '../cu-swiper-indicator/cu-swiper-indicator.uvue'
+
+	const props = defineProps({
+		// ⚠ 本仓首个 Array 型 props，无既成先例 → 需编译验证（见报告「需真机/编译验证项」）
+		// 列表数据
+		list: { type: Array, default: (): Array<any> => [] },
+		// 指示条
+		indicator: { type: Boolean, default: false },
+		// 指示条激活色
+		indicatorActiveColor: { type: String, default: '#FFFFFF' },
+		// 指示条未激活色
+		indicatorInactiveColor: { type: String, default: 'rgba(255, 255, 255, 0.35)' },
+		// 指示条样式
+		indicatorStyle: { type: String, default: '' },
+		// 指示条模式
+		indicatorMode: { type: String, default: 'line' },
+		// 是否自动播放
+		autoplay: { type: Boolean, default: true },
+		// 当前索引
+		current: { type: Number, default: 0 },
+		// 当前项 id
+		currentItemId: { type: String, default: '' },
+		// 间隔（毫秒）
+		interval: { type: Number, default: 3000 },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 是否圆形
+		circular: { type: Boolean, default: false },
+		// 上一个外边距
+		previousMargin: { type: Number, default: 0 },
+		// 下一个外边距
+		nextMargin: { type: Number, default: 0 },
+		// 加速度
+		acceleration: { type: Boolean, default: false },
+		// 同时显示的项目数
+		displayMultipleItems: { type: Number, default: 1 },
+		// 缓动函数
+		easingFunction: { type: String, default: 'default' },
+		// 取图键名
+		keyName: { type: String, default: 'url' },
+		// 图片裁剪模式
+		imgMode: { type: String, default: 'aspectFill' },
+		// 存在理由：App-Android 下「aspectFill + 图片显式宽」会让内置 <swiper> 失去分页（真机 8 页探针，见 `.cu-swiper__image` 注），
+		// 默认档只能停在「分页正常 + 图片固有宽 952px（内容宽 1242 的 76.6%）」。要给使用者一条「我就是要铺满」的退路，
+		// 又不改动 imgMode 的默认契约 ⇒ 单独开一个布尔档，铺满时内部把 mode 强制成唯一同时满足「分页 + 铺满」的 scaleToFill。
+		// 是否铺满
+		full: { type: Boolean, default: false },
+		// 高度
+		height: { type: Number, default: 130 },
+		// 背景色
+		bgColor: { type: String, default: '#f3f4f6' },
+		// 圆角
+		radius: { type: Number, default: 4 },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 是否显示标题
+		showTitle: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'click'])
+
+	const currentIndex = ref<number>(0)
+
+	// getter 必须显式写返回类型：`watch(() => props.current, …)` 实测编译报 「Return type mismatch: expected 'Function', actual 'Number'」，
+	// 本仓其余 7 处 watch（cu-checkbox:72、cu-count-to:150 等）一律带 `(): T =>` 且通过
+	watch((): number => props.current, (cur: number) => {
+		currentIndex.value = cur
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const listLength = computed((): number => {
+		return props.list.length
+	})
+
+	const heightValue = computed((): string => {
+		return '' + (props.height * 2) + 'rpx'
+	})
+
+	const radiusValue = computed((): string => {
+		return '' + (props.radius * 2) + 'rpx'
+	})
+
+	const rootStyle = computed((): string => {
+		return 'background-color:' + props.bgColor + ';height:' + heightValue.value + ';border-radius:' + radiusValue.value + ';'
+	})
+
+	const boxStyle = computed((): string => {
+		return 'height:' + heightValue.value + ';'
+	})
+
+	// 改因：真机 8 页探针（_shots/w2r/swiper-paging3..8.png）收敛出的平台语义是——`<image mode="aspectFill">` 在 `<swiper-item>` 里
+	// 只要拿到显式宽（CSS width / flex:1 / 绝对定位 + 100% 三种给法皆然，套几层盒皆然），内置 swiper 就不分页、三张并排；
+	// 不给宽即恢复分页，但图片退回固有宽（1242px 内容宽里只占 952px）。scaleToFill / widthFix 带宽仍正常分页（探针 8 W3/W5）。
+	const imageStyle = computed((): string => {
+		if (props.full) { return 'width:100%;height:100%;border-radius:' + radiusValue.value + ';' }
+		return 'border-radius:' + radiusValue.value + ';'
+	})
+
+	// `full` 档下 mode 由本件接管：探针 8 W5 实测 scaleToFill + 显式宽 = 分页正常且铺满 1242px，是唯一两全的档；
+	// widthFix 虽也分页正常但只到 1124px（左右各空 59px，探针 8 W3）⇒ 不选。代价是 scaleToFill 不保比例，
+	// 源图宽高比与 `height` 档不一致时会拉伸 —— 这是「铺满」的必要代价，写进 限制说明第 22 条。
+	const imageMode = computed((): string => {
+		return props.full ? 'scaleToFill' : props.imgMode
+	})
+
+	// ⚠ 形参必须写 `any | null` 而不是 `any`：v-for 遍历 `type: Array` 的 prop 时元素静态类型是 Any?，
+	//   传进 `any`（非空）形参实测编译报 「参数类型不匹配：实际类型为 'Any?'，预期类型为 'Any'」（_logs/compile-wave2-06.log cu-swiper:19/:20 三处）
+	function itemSource(item: any | null): string {
+		if (item == null) { return '' }
+		if (typeof item == 'string') { return item as string }
+		const obj: UTSJSONObject = item as UTSJSONObject
+		const v: string | null = obj.getString(props.keyName)
+		if (v == null) { return '' }
+		return v
+	}
+
+	// 本仓只按「对象项有非空 title 就显示」实现，串项与无 title 项同样返回空串不渲染
+	function itemTitle(item: any | null): string {
+		if (item == null) { return '' }
+		if (typeof item == 'string') { return '' }
+		const obj: UTSJSONObject = item as UTSJSONObject
+		const v: string | null = obj.getString('title')
+		if (v == null) { return '' }
+		return v
+	}
+
+	function onChange(e: UniSwiperChangeEvent) {
+		currentIndex.value = e.detail.current
+		emit('change', e.detail)
+	}
+
+	function onClick(index: number) {
+		emit('click', index)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-swiper {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		position: relative;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper__wrapper {
+		flex: 1;
+		width: 100%;
+	}
+
+	.cu-swiper__item {
+		flex: 1;
+	}
+
+	.cu-swiper__body {
+		position: relative;
+		width: 100%;
+		flex: 1;
+	}
+
+	.cu-swiper__image {
+		position: absolute;
+		left: 0;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		margin: 0;
+	}
+
+	.cu-swiper__title {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		font-size: $cu-font-size-base;
+		color: $cu-color-white;
+	}
+
+	.cu-swiper__indicator {
+		display: flex;
+		flex-direction: row;
+		position: absolute;
+		bottom: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper__loading {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		flex-shrink: 0;
+	}
+</style>

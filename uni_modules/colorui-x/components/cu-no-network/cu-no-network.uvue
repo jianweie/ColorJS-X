@@ -1,0 +1,187 @@
+<template>
+	<view v-if="!isConnected" class="cu-no-network" :class="rootClass" :style="[rootStyle, customStyle]" @touchmove.stop.prevent="onMaskTouchMove">
+		<view class="cu-no-network__body">
+			<image v-if="image != ''" class="cu-no-network__image" :src="image" mode="widthFix"></image>
+			<text class="cu-no-network__tips">{{ tipsLabel }}</text>
+			<view class="cu-no-network__retry">
+				<view class="cu-no-network__retry__btn" @tap="onRetry">
+					<text class="cu-no-network__retry__btn__text">{{ t('common.retry') }}</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { cuT, cuPropText } from '../../store/locale.uts'
+	//   ④ 5+ 设置页跳转（:108-178）整块不移植。
+
+	const props = defineProps({
+		// 提示文字
+		tips: { type: String, default: '哎呀，网络信号丢失' },
+		// 层级
+		zIndex: { type: String, default: '' },
+		// 图片地址
+		image: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['retry', 'connected', 'disconnected'])
+
+	const isConnected = ref(true)
+	const networkType = ref('none')
+	// 监听 ID 用于卸载时注销（uni.onNetworkStatusChange 返回 number，HBuilderX 5.26 d.ts）；
+	// alive 是第二层保险：即使 off 在该平台不生效，卸载后的回调也直接短路。
+	let netListenerId: number = 0
+	let alive: boolean = true
+
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// 模板不能直接调外部导入的函数（实测报「找不到名称 invoke」）⇒ 本地包一层别名，模板写 {{ t('common.retry') }}
+	const t = (key: string): string => cuT(key)
+
+	const tipsLabel = computed((): string => {
+		return cuPropText(props.tips, '哎呀，网络信号丢失', 'noNetwork.tips')
+	})
+
+	// customStyle 不再在此序列化为字符串：UTSJSONObject 实例没有 getKeys（实测编译报 找不到名称"getKeys"，_logs/compile-wave2-05.log；
+	// get/set/getAny/getBoolean/getNumber/getString/getJSON/getArray/toMap/parse），改为模板数组绑定，先例 cu-index-anchor.uvue:2 的 `:style="[customStyle, rootStyle]"`（已编译通过）
+	const rootStyle = computed((): string => {
+		if (props.zIndex != '') { return 'z-index:' + props.zIndex + ';' }
+		return ''
+	})
+
+	function emitState() {
+		if (networkType.value == 'none') {
+			emit('disconnected')
+		} else {
+			emit('connected')
+		}
+	}
+
+	onMounted((): void => {
+		netListenerId = uni.onNetworkStatusChange((res) => {
+			if (!alive) { return }
+			isConnected.value = res.isConnected
+			networkType.value = res.networkType
+			emitState()
+		})
+		uni.getNetworkType({
+			success: (res) => {
+				networkType.value = res.networkType
+				emitState()
+				isConnected.value = res.networkType != 'none'
+			},
+			fail: () => {
+				cuWarn('[cu-no-network] getNetworkType 失败，保持当前状态')
+			}
+		})
+	})
+
+	// 反复进出页面时注销监听，避免同一条回调叠加；卸载后回调还会被 alive 短路。
+	onUnmounted((): void => {
+		alive = false
+		if (netListenerId != 0) {
+			uni.offNetworkStatusChange(netListenerId)
+			netListenerId = 0
+		}
+	})
+
+	// 拦截全部由修饰符完成，处理函数留空（空体先例 cu-popup.uvue:107）；事件名一条自 T4-P0 探针③ 起真机可用
+	function onMaskTouchMove() {}
+
+	function onRetry() {
+		uni.getNetworkType({
+			success: (res) => {
+				networkType.value = res.networkType
+				emitState()
+				if (res.networkType == 'none') {
+					isConnected.value = false
+					uni.showToast({ title: cuT('noNetwork.offline') })
+				} else {
+					isConnected.value = true
+					uni.showToast({ title: cuT('noNetwork.online') })
+				}
+			},
+			fail: () => {
+				cuWarn('[cu-no-network] getNetworkType 失败，保持当前状态')
+			}
+		})
+		emit('retry')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-no-network {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-no-network__body {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.cu-no-network__image {
+		width: 100%;
+	}
+
+	.cu-no-network__tips {
+		margin-top: $cu-space-base;
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+		text-align: center;
+	}
+
+	.cu-no-network__retry {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		margin-top: $cu-space-base;
+	}
+
+	.cu-no-network__retry__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-color-blue;
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-no-network__retry__btn__text {
+		font-size: $cu-font-size-sm;
+		color: $cu-color-blue;
+		text-align: center;
+	}
+</style>

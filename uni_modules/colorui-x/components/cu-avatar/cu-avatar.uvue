@@ -1,0 +1,142 @@
+<template>
+	<view :class="rootClass" :style="[customStyle, rootStyle]" @tap="onClick">
+		<slot>
+			<cu-icon v-if="icon != ''" :name="icon" :size="fontSizeText" :color="color"></cu-icon>
+			<text v-else-if="text != ''" class="cu-avatar__text" :style="textStyle">{{ text }}</text>
+			<image v-else-if="imageUrl != ''" :class="imageClass" :src="imageUrl" :mode="mode"></image>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 使用者按 size 传 48/96/128 的 rpx 意图值即可复现三档（详见报告）。
+	// 本仓由根的 clip 类承担（附 D 第 22 条：overflow 属未复验项 → 只在真机验收时看这一档）。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 资源地址
+		src: { type: String, default: '' },
+		// 形状
+		shape: { type: String, default: 'circle' },
+		// 尺寸档
+		size: { type: Number, default: 40 },
+		// 模式
+		mode: { type: String, default: 'scaleToFill' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '#c0c4cc' },
+		// 主色，写入内联样式
+		color: { type: String, default: '#ffffff' },
+		// 字号
+		fontSize: { type: Number, default: 18 },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 公众号头像
+		mpAvatar: { type: Boolean, default: false },
+		// 随机背景色
+		randomBgColor: { type: Boolean, default: false },
+		// 默认地址
+		defaultUrl: { type: String, default: '' },
+		// 颜色索引
+		colorIndex: { type: String, default: '' },
+		// 名称
+		name: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	// 本仓不绑 <image @error>（零先例，同 cu-image）→ 只做「src 空则退到 defaultUrl」这一半；
+	const imageUrl = computed((): string => {
+		if (props.src != '') {
+			return props.src
+		}
+		return props.defaultUrl
+	})
+
+	const hasFace = computed((): boolean => {
+		return props.text != '' || props.icon != ''
+	})
+
+	const rootStyle = computed((): string => {
+		let style = 'width:' + (props.size * 2).toString() + 'rpx;'
+		style += 'height:' + (props.size * 2).toString() + 'rpx;'
+		if (hasFace.value) {
+			style += 'background-color:' + props.bgColor + ';'
+		}
+		return style
+	})
+
+	const rootClass = computed((): string => {
+		let cls = 'cu-avatar'
+		cls += props.shape == 'square' ? ' cu-avatar--square' : ' cu-avatar--circle'
+		if (props.shape == 'circle') {
+			cls += ' cu-avatar--clip'
+		}
+		if (props.customClass != '') {
+			cls += ' ' + props.customClass
+		}
+		return cls
+	})
+
+	const imageClass = computed((): string => {
+		return props.shape == 'square' ? 'cu-avatar__image cu-avatar--square' : 'cu-avatar__image cu-avatar--circle'
+	})
+
+	const fontSizeText = computed((): string => {
+		return (props.fontSize * 2).toString() + 'rpx'
+	})
+
+	const textStyle = computed((): string => {
+		return 'color:' + props.color + ';font-size:' + (props.fontSize * 2).toString() + 'rpx;'
+	})
+
+	function onClick() {
+		const payload: UTSJSONObject = { name: props.name }
+		emit('click', payload)
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../theme/token.scss';
+
+	.cu-avatar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+	}
+
+	.cu-avatar--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-avatar--square {
+		border-radius: $cu-radius-md;
+	}
+
+	.cu-avatar--clip {
+		overflow: hidden;
+	}
+
+	.cu-avatar__image {
+		width: 100%;
+		height: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-avatar__text {
+		flex-shrink: 0;
+		text-align: center;
+	}
+</style>

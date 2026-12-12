@@ -1,0 +1,6 @@
+# 退役名册 —— 已发布过的图标名在此永久封存，码点不许回收给别的图形。
+# 列（Tab 分隔）：名字<TAB>退役日(YYYY-MM-DD)<TAB>原因
+# 本文件人工增行，npm run icon:normalize 只读不写；删选择表行 + 删 icons/<name>.svg 之外，必须在此加一行。
+# 闸查四条：在册名必须在 theme/icon.css 契约内（行留着封存码点）、manifest 行态必须是 retired、
+#            不许留同名 .svg、不许再出现在 scripts/icon-select.tsv 里。
+# 当前无退役项：下面的数据区为空。

@@ -1,0 +1,31 @@
+import { ApiResult, RequestOptions } from '../types/api.uts'
+import { AppConfig } from '../types/config.uts'
+import { shouldAuthenticate } from '../services/auth-policy.uts'
+
+export function beforeRequest(options: RequestOptions, accessToken: string, config: AppConfig): RequestOptions {
+	const header = options.header == null ? new UTSJSONObject() : new UTSJSONObject(options.header)
+	if (shouldAuthenticate(config, options) && accessToken != '') {
+		header.set('Authorization', 'Bearer ' + accessToken)
+	}
+	return {
+		url: options.url,
+		method: options.method,
+		data: options.data,
+		header: header,
+		timeout: options.timeout,
+		auth: options.auth
+	}
+}
+
+export function afterResponse(result: ApiResult): ApiResult {
+	if (result.code != 0 && result.code != 401) {
+		const tip: string = result.message == '' ? '请求失败' : result.message
+		uni.showToast({ title: tip, icon: 'none' })
+	}
+	return result
+}
+
+export function onError(err: any): void {
+	console.error('ColorJS-X request error: ' + err)
+	uni.showToast({ title: '网络异常', icon: 'none' })
+}

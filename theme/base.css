@@ -1,0 +1,15 @@
+/* ColorJS-X 内置全局基础样式（极简版，不依赖 colorui-x）。
+   提供页面兜底布局与常用工具类，业务页面可自行扩展。 */
+
+.page {
+	flex: 1;
+	background-color: #f8f8f8;
+}
+
+.uni-row {
+	flex-direction: row;
+}
+
+.uni-column {
+	flex-direction: column;
+}

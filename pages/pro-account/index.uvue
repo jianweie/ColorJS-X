@@ -1,0 +1,41 @@
+<template>
+	<view v-if="allowed" class="page">
+		<text>{{ feedback }}</text>
+		<button @click="signOut">退出登录</button>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { getProAccount, isProDemoEnabled } from '../../api/pro-auth.uts'
+	import { beforeEach } from '../../router/guard.uts'
+	import { isLogin, logout } from '../../stores/auth.uts'
+	const allowed = ref(false)
+	const feedback = ref('')
+
+	onShow(() => {
+		if (!isProDemoEnabled()) { uni.reLaunch({ url: '/pages/index/index' }); return }
+		allowed.value = beforeEach('pages/pro-account/index', '')
+		if (!allowed.value) return
+		feedback.value = '正在读取账号信息'
+		getProAccount((name: string) => {
+			if (allowed.value && isLogin()) feedback.value = '已从演示后台读取当前账号：' + name
+		}, () => {
+			if (!allowed.value) return
+			if (!isLogin()) {
+				allowed.value = beforeEach('pages/pro-account/index', '')
+			} else {
+				feedback.value = '账号信息读取失败'
+			}
+		})
+	})
+
+	function signOut(): void {
+		allowed.value = false
+		logout()
+		uni.reLaunch({ url: '/pages/index/index' })
+	}
+</script>
+
+<style>
+	.page { flex: 1; padding: 20px; }
+</style>

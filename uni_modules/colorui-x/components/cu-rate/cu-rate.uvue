@@ -1,0 +1,407 @@
+<template>
+	<view class="cu-rate" :class="rootClass" :style="rootStyle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+		<view v-for="(one, index) in starItems" :key="index" class="cu-rate__item" :style="itemStyle">
+			<view class="cu-rate__hit" :hover-class="itemHoverClass" @tap.stop="onHitTap(index + 1, false)">
+				<text :class="baseClass(index)" :style="baseStyle(index)">{{ baseGlyph(index) }}</text>
+			</view>
+			<view v-if="allowHalf" class="cu-rate__clip" :style="clipStyle" :hover-class="itemHoverClass" @tap.stop="onHitTap(index + 1, true)">
+				<text :class="halfClass(index)" :style="halfStyle(index)">{{ halfGlyph(index) }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	// 本件三处结构性降级（每条给依据）：
+	// 　　　createSelectorQuery 在 uvue 零实测（同仓 cu-subsection:15-17 / cu-index-list:31 已明确弃用）⇒ 改用事件元素的
+	// 　　　currentTarget 恒为「本实例挂了处理函数的那个节点」，天然按实例隔离。代价：该字段在 uvue 是否有值属本仓首次使用 ⇒ 需真机判读；
+	// 　　　既有先例 = cu-alert:227 / cu-code-input:291 / cu-dropdown-item:314 / cu-picker:316（四处均已交付、都同记为真机待验）⇒ 沿用，
+	// 触摸链路：探针③（pages/probe/touch.uvue，2026-10-21 真机）判 @touchstart / @touchmove / @touchend 均回调、坐标有值 ⇒ touchable 档做**真拖动**。
+	// 　UniTouchEvent extends UniEvent、touches / changedTouches: UniTouch[]；UniTouch.clientX 本身是 number（同文件 :6/:10）⇒ 不再写 as number。
+
+	const props = defineProps({
+		// 当前值
+		value: { type: Number, default: 1 },
+		// 数量
+		count: { type: Number, default: 5 },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否只读
+		readonly: { type: Boolean, default: false },
+		// 　且 36rpx 恰有 token 档（见 glyphSizeClass）⇒ 默认档走 token 类、显式传值走内联，两条路在默认档出同一个 36rpx
+		// 尺寸档
+		size: { type: Number, default: 18 },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 栅格间距
+		gutter: { type: Number, default: 4 },
+		// 最小数量
+		minCount: { type: Number, default: 1 },
+		// 是否允许半星
+		allowHalf: { type: Boolean, default: false },
+		// 激活态图标
+		activeIcon: { type: String, default: '★' },
+		// 未激活态图标
+		inactiveIcon: { type: String, default: '☆' },
+		// 是否可触摸
+		touchable: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	const UPSTREAM_DEFAULT_SIZE = 18
+
+	// 坐标路缓存（设备像素）：单星盒宽与星条左沿；<=0 表示尚未取到或取不到
+	let boxPixel = -1
+	let barLeftPixel = 0
+	let gestureStart = 0
+
+
+	// 把任意分值落到本件的合法格上：半星档就近取 0.5 粒度、非半星档一律向上取整到整星（规则 2），再夹到 [minCount, count]（规则 1/3）
+	function quantize(v: number, half: boolean, lo: number, hi: number): number {
+		let n = v
+		if (half) { n = Math.round(n * 2) / 2 } else { n = Math.ceil(n) }
+		if (n > hi) { n = hi }
+		if (n < lo) { n = lo }
+		return n
+	}
+
+	// ============ computed ============
+
+	// 规则 4：count ≤ 0 按 5 处理（警告见 warnOnce，不放在这里 —— 本条是高频求值点，同批 cu-slider:122-126 的口径一致）。
+	const starCount = computed((): number => {
+		const n = Math.floor(props.count)
+		if (n <= 0) { return 5 }
+		return n
+	})
+
+	const minLimit = computed((): number => {
+		return Math.max(0, props.minCount)
+	})
+
+	// 宿主传入值的显示档（异常表第 2/3 行的 value=3.7 两档就在这里出：非半星 → 4，半星 → 3.5）
+	// 　下界取 0 而不是 minCount：规则 3 的 minCount 管的是「点/拖到低于下限的位置」（异常表第 1 行），
+	const baseValue = computed((): number => {
+		return quantize(props.value, props.allowHalf, 0, starCount.value)
+	})
+
+	// 当前显示分值：交互实时写、抬手才提交；宿主回写经 props.value 的 watch 同步
+	const shown = ref(baseValue.value)
+
+	// 星条渲染档：v-for 需要数组而非数字（既有口径 = cu-code-input:123-129 / cu-swiper-indicator:55-61）
+	const starItems = computed((): Array<number> => {
+		const arr: Array<number> = []
+		for (let i = 0; i < starCount.value; i++) {
+			arr.push(i)
+		}
+		return arr
+	})
+
+	const boxRpx = computed((): string => {
+		return ((props.size + props.gutter) * 2).toString()
+	})
+
+	// 字号内联档：非默认值时才需要（默认值交给 $cu-font-size-xl 类）
+	const sizeInline = computed((): string => {
+		if (props.size == UPSTREAM_DEFAULT_SIZE) { return '' }
+		return 'font-size:' + (props.size * 2).toString() + 'rpx;line-height:' + (props.size * 2).toString() + 'rpx;'
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-rate'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 根节点构造必须走内联：限制说明 第 18 条实测「根上只写类规则、不写 flex 构造」时 display/flex-direction 会被静默丢
+	// 　（探针 pages/probe/root-flex-inline.uvue:10/23 的原文就是这条；探针页 :10 的写法与本条同形）⇒ 四条构造进内联，
+	// 　组件侧先例 = cu-popup:64（'position:fixed;display:flex;...' 的根构造内联串，已交付并过真机）
+	// 　align-self: flex-start 是为了让星条按内容收宽（父级是列向 flex 时不被拉满整行，同 cu-tag:124 的结论），
+	// 　同时让星条左沿 == 根左沿，坐标路才免掉行内居中偏移的补偿（本仓不用 uni.rpx2px，该 API 在 uvue 零实测）
+	const rootStyle = computed((): string => {
+		return 'display:flex;flex-direction:row;align-items:center;align-self:flex-start;'
+	})
+
+	// 单颗星的占位宽 = 整盒宽（含两侧各 gutter/2）⇒ 命中区横向比字形宽，纵向 = 字形行高
+	const itemStyle = computed((): string => {
+		return 'width:' + boxRpx.value + 'rpx;flex-shrink:0;'
+	})
+
+	// 半星裁切层宽度 = 盒宽的一半：盒宽 = (size + gutter) × 2rpx ⇒ 一半就是 size + gutter 的数值（免掉浮点除法）
+	const clipStyle = computed((): string => {
+		return 'width:' + (props.size + props.gutter).toString() + 'rpx;'
+	})
+
+	// 　只挂给契约面本来承诺可点的位（限制说明 第 21 条判据）⇒ readonly / disabled 时返回空串 = 无按下态（分支形态先例 cu-cell:77-79、cu-toolbar:41-47）
+	const itemHoverClass = computed((): string => {
+		if (props.disabled || props.readonly) { return '' }
+		return 'cu-rate__hit--hover'
+	})
+
+	// 布局指纹：count / size / gutter 任一变动都要让盒宽像素缓存作废（拖动算距离用）
+	const layoutKey = computed((): string => {
+		return starCount.value.toString() + 'x' + boxRpx.value
+	})
+
+	// ============ 函数（UTS 无前向引用 ⇒ 一律先定义后被模板或 watch 使用） ============
+
+	function isBaseLit(index: number): boolean {
+		return Math.floor(shown.value) > index
+	}
+
+	function isHalfLit(index: number): boolean {
+		return Math.ceil(shown.value) > index
+	}
+
+	// 类档：字号默认档 + 三色档（未传色时的落点，全部取 $cu-* token，见 <style> 段的就近依据注释）
+	function sizeClass(): string {
+		if (props.size == UPSTREAM_DEFAULT_SIZE) { return ' cu-rate__glyph--default' }
+		return ''
+	}
+
+	function colorClass(lit: boolean): string {
+		if (props.disabled) { return ' cu-rate__glyph--disabled' }
+		if (lit) { return ' cu-rate__glyph--active' }
+		return ' cu-rate__glyph--inactive'
+	}
+
+	function baseClass(index: number): string {
+		return 'cu-rate__glyph' + sizeClass() + colorClass(isBaseLit(index))
+	}
+
+	function halfClass(index: number): string {
+		return 'cu-rate__glyph' + sizeClass() + colorClass(isHalfLit(index))
+	}
+
+	function colorInline(lit: boolean): string {
+		if (props.disabled) { return '' }
+		if (lit && props.activeColor != '') { return 'color:' + props.activeColor + ';' }
+		if (!lit && props.inactiveColor != '') { return 'color:' + props.inactiveColor + ';' }
+		return ''
+	}
+
+	// 底色层：<text> 自己带字号与色（限制说明 第 24 条：view 上挂 color 既不生效也不继承，必须落到 <text> 身上）
+	function baseStyle(index: number): string {
+		return sizeInline.value + colorInline(isBaseLit(index))
+	}
+
+	// 裁切层里的字：宽度必须等于整盒宽并居中，否则 50% 裁切切不到星的中线（底层是居中排布，两层必须同轴）
+	function halfStyle(index: number): string {
+		return 'width:' + boxRpx.value + 'rpx;text-align:center;' + sizeInline.value + colorInline(isHalfLit(index))
+	}
+
+	// 星形字符（字符档）：底层按整星判据取字，裁切层按半星判据取字 ⇒ 半星态 = 底层 ☆ + 裁切层 ★ 被切一半
+	function baseGlyph(index: number): string {
+		if (isBaseLit(index)) { return props.activeIcon }
+		return props.inactiveIcon
+	}
+
+	function halfGlyph(index: number): string {
+		if (isHalfLit(index)) { return props.activeIcon }
+		return props.inactiveIcon
+	}
+
+	function interactive(): boolean {
+		return !props.disabled && !props.readonly
+	}
+
+	function commit(v: number) {
+		if (!interactive()) { return }
+		if (v == shown.value) { return }
+		shown.value = v
+		emit('change', v)
+	}
+
+	// 点击命中：哪颗星、哪个节点决定分值，不依赖坐标（坐标只服务拖动路，见 fromX）
+	// 　半星档的左半由 v-if="allowHalf" 的裁切层承载 ⇒ 规则 2「左半边记 n−0.5，右半边记 n」；非半星档裁切层不渲染 ⇒ 点任一位置都记整颗 n
+	function onHitTap(index: number, leftHalf: boolean) {
+		if (!interactive()) { return }
+		let v = index
+		if (leftHalf) { v = v - 0.5 }
+		commit(quantize(v, props.allowHalf, minLimit.value, starCount.value))
+	}
+
+	// 取星条左沿与单星盒宽（设备像素）。根元素取不到 / 宽为 0 ⇒ 返回 false，调用方放弃坐标路
+	function measure(el: UniElement | null): boolean {
+		if (boxPixel > 0) { return true }
+		if (el == null) { return false }
+		const rect = el.getBoundingClientRect()
+		if (rect.width <= 0) { return false }
+		barLeftPixel = rect.left
+		boxPixel = rect.width / starCount.value
+		return true
+	}
+
+	// 　　本仓统一走点击判据，因为本件的点击路是按「命中的是哪个节点」定分值的（见 onHitTap），一个节点 = 一整盒，
+	// 　　两条路必须同一判据，否则手指落在盒的右半空隙时会先按坐标发一次、再按节点发一次（@change 双发、分值回跳）
+	function fromX(x: number, el: UniElement | null): number {
+		if (x < 0) { return -1 }
+		if (!measure(el)) { return -1 }
+		const box = boxPixel
+		let rel = x - barLeftPixel
+		if (rel < 0) { rel = 0 }
+		const allRateWidth = box * starCount.value
+		if (rel > allRateWidth) { rel = allRateWidth }
+		let index = Math.floor(rel / box)
+		const decimal = rel % box
+		if (props.allowHalf) {
+			if (decimal > 0 && decimal <= box / 2) {
+				index = index + 0.5
+			} else if (decimal > box / 2) {
+				index = index + 1
+			}
+		} else if (decimal > 0) {
+			index = index + 1
+		}
+		return quantize(index, props.allowHalf, minLimit.value, starCount.value)
+	}
+
+	// 拖动中的实时预览：只写 shown、绝不发 change（规则 9）；且只在分值真变时写 ⇒ 探针③测到的 327 次 move 回调最多触发 盒数×2 次重渲染
+	function preview(el: UniElement | null, x: number) {
+		const v = fromX(x, el)
+		if (v < 0) { return }
+		if (v != shown.value) { shown.value = v }
+	}
+
+	// 取本次事件的 x：changedTouches 优先（抬手时 touches 为空、changedTouches 仍留最后一点，探针③两路都有值，写法照 pages/probe/touch.uvue:42-49）
+	function touchX(e: UniTouchEvent): number {
+		if (e.changedTouches.length > 0) { return e.changedTouches[0].clientX }
+		if (e.touches.length > 0) { return e.touches[0].clientX }
+		return -1
+	}
+
+	function onTouchStart(e: UniTouchEvent) {
+		if (!interactive() || !props.touchable) { return }
+		gestureStart = shown.value
+		preview(e.currentTarget, touchX(e))
+	}
+
+	function onTouchMove(e: UniTouchEvent) {
+		if (!interactive() || !props.touchable) { return }
+		preview(e.currentTarget, touchX(e))
+	}
+
+	function onTouchEnd(e: UniTouchEvent) {
+		if (!interactive() || !props.touchable) { return }
+		preview(e.currentTarget, touchX(e))
+		if (shown.value != gestureStart) { emit('change', shown.value) }
+	}
+
+	// 规则 4 / 异常表第 5 行的「打 console 警告」落点：挂载时打一次，宿主运行时把 count 改到 ≤ 0 时再打一次。
+	function warnOnce() {
+		if (props.count <= 0) {
+			cuWarn('[cu-rate] count 传入 ' + props.count.toString() + ' 小于等于 0，已按 5 渲染')
+		}
+	}
+
+	// 同步显示档（宿主改 value / count / minCount / allowHalf 之后重算）
+	// 显示档重算（宿主改 count / allowHalf / minCount 之后）：下界同样取 0 ⇒ minCount 抬高时不把已显示的低位分强行抬上去
+	// 　（minCount 只管交互落点，见 baseValue 的上位注）
+	function reclampShown(): void {
+		shown.value = quantize(shown.value, props.allowHalf, 0, starCount.value)
+	}
+
+	// 规则 1：value 取值域 [0, count]，越界时夹到边界并触发一次 @change。
+	// 　域内的取整（异常表第 2/3 行的 3.7）只改显示、不发 change——那两行明写「不改宿主传入值」，发出去就等于替宿主改值
+	function syncFromHost(n: number) {
+		const b = quantize(n, props.allowHalf, 0, starCount.value)
+		if (b == shown.value) { return }
+		shown.value = b
+		if (n < 0 || n > starCount.value) { emit('change', b) }
+	}
+
+	watch((): number => props.value, (n: number) => {
+		syncFromHost(n)
+	})
+
+	watch((): string => layoutKey.value, () => {
+		boxPixel = -1
+		reclampShown()
+	})
+
+	watch((): number => minLimit.value, () => {
+		reclampShown()
+	})
+
+	watch((): boolean => props.allowHalf, () => {
+		reclampShown()
+	})
+
+	// 宿主运行时把 count 改到非法值 ⇒ 再打一次警告（显示档重算由上面的 layoutKey 那条负责，本条不重复做）
+	watch((): number => props.count, () => {
+		warnOnce()
+	})
+
+	// 首帧就越界的补发（规则 1 的挂载时机；域内不补发，避免挂载即把宿主值改掉）
+	onMounted((): void => {
+		warnOnce()
+		if (props.value < 0 || props.value > starCount.value) { emit('change', shown.value) }
+	})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../theme/token.scss';
+
+
+	/* ============ 单颗星的占位：盒宽由内联给，position: relative 承载半星裁切层的绝对定位 ============
+	   绝对定位属 T0-1 第 7 项待实测档，既有先例见文件头注（cu-alert:227 / cu-code-input:291 / cu-dropdown-item:314 / cu-picker:317） */
+	.cu-rate__item {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+	}
+
+	.cu-rate__hit {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.cu-rate__clip {
+		position: absolute;
+		top: 0;
+		left: 0;
+		overflow: hidden;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.cu-rate__glyph {
+		flex-shrink: 0;
+	}
+
+	.cu-rate__glyph--default {
+		font-size: $cu-font-size-xl;
+		line-height: $cu-font-size-xl;
+	}
+
+	.cu-rate__glyph--active {
+		color: $cu-color-red;
+	}
+
+	.cu-rate__glyph--inactive {
+		color: $cu-color-gray;
+	}
+
+	.cu-rate__glyph--disabled {
+		color: $cu-border-dark;
+	}
+
+	/* ============ 按下态：opacity 0.85 是本仓自定值（沿用 cu-button:218-220 / cu-code:256-258 的同档），不引新色值 ============ */
+	.cu-rate__hit--hover {
+		opacity: 0.85;
+	}
+</style>

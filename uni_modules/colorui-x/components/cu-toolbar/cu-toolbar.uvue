@@ -1,0 +1,154 @@
+<template>
+	<view v-if="show" class="cu-toolbar" :class="rootClass" :style="customStyle">
+		<view class="cu-toolbar__action cu-toolbar__action--left" :hover-class="cancelHoverClass" @tap="onCancel">
+			<text v-if="cancelLabel != ''" class="cu-toolbar__cancel" :style="cancelColorStyle">{{ cancelLabel }}</text>
+		</view>
+		<view class="cu-toolbar__center">
+			<text v-if="title != ''" class="cu-toolbar__title">{{ title }}</text>
+		</view>
+		<view class="cu-toolbar__action cu-toolbar__action--right" :hover-class="confirmHoverClass" @tap="onConfirm">
+			<text v-if="confirmLabel != ''" class="cu-toolbar__confirm" :style="confirmColorStyle">{{ confirmLabel }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuPropText } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: true },
+		// 取消按钮文字
+		cancelText: { type: String, default: '取消' },
+		// 确认按钮文字
+		confirmText: { type: String, default: '确认' },
+		// 取消按钮颜色
+		cancelColor: { type: String, default: '' },
+		// 确认按钮颜色
+		confirmColor: { type: String, default: '' },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['cancel', 'confirm'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-toolbar'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）。
+	const cancelLabel = computed((): string => {
+		return cuPropText(props.cancelText, '取消', 'common.cancel')
+	})
+
+	const confirmLabel = computed((): string => {
+		return cuPropText(props.confirmText, '确认', 'common.confirm')
+	})
+
+	const cancelHoverClass = computed((): string => {
+		return cancelLabel.value != '' ? 'cu-toolbar__action--hover' : ''
+	})
+
+	const confirmHoverClass = computed((): string => {
+		return confirmLabel.value != '' ? 'cu-toolbar__action--hover' : ''
+	})
+
+	const cancelColorStyle = computed((): string => {
+		if (props.cancelColor == '') { return '' }
+		return 'color:' + props.cancelColor + ';'
+	})
+
+	const confirmColorStyle = computed((): string => {
+		if (props.confirmColor == '') { return '' }
+		return 'color:' + props.confirmColor + ';'
+	})
+
+	function onCancel() {
+		if (props.cancelText == '') { return }
+		emit('cancel')
+	}
+
+	function onConfirm() {
+		if (props.confirmText == '') { return }
+		emit('confirm')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+	}
+
+	.cu-toolbar__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+	}
+
+	.cu-toolbar__action--left {
+		justify-content: flex-start;
+		padding-left: $cu-space-base;
+	}
+
+	.cu-toolbar__action--right {
+		justify-content: flex-end;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-toolbar__action--hover {
+		background-color: $cu-bg-page;
+	}
+
+	.cu-toolbar__center {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		flex: 1;
+		padding-left: $cu-space-xl;
+		padding-right: $cu-space-xl;
+	}
+
+	.cu-toolbar__cancel,
+	.cu-toolbar__confirm {
+		font-size: $cu-font-size-md;
+		flex-shrink: 1;
+	}
+
+	.cu-toolbar__cancel {
+		color: $cu-text-placeholder;
+	}
+
+	.cu-toolbar__confirm {
+		color: $cu-color-blue;
+	}
+
+	.cu-toolbar__title {
+		font-size: $cu-font-size-lg;
+		color: $cu-text-main;
+		text-align: center;
+		flex-shrink: 1;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+</style>

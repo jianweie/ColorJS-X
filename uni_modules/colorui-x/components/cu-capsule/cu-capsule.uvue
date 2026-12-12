@@ -1,0 +1,151 @@
+<template>
+	<view class="cu-capsule" :class="rootClass" :style="[customStyle]">
+		<view class="cu-capsule__tag" :class="firstClass" :style="firstStyle">
+			<text class="cu-capsule__text" :class="firstTextClass">{{ leftText }}</text>
+		</view>
+		<view class="cu-capsule__tag" :class="lastClass" :style="lastStyle">
+			<text class="cu-capsule__text" :class="lastTextClass" :style="lastTextStyle">{{ rightText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 零事件：ColorUI 胶囊无行为语义 → 不写 defineEmits（先例 Ccu-cell-group:18 形态）；零 slot：两半是文本 prop 渲染（先例 Ccu-tag text）。
+
+	const props = defineProps({
+		// 左侧文字
+		leftText: { type: String, default: '' },
+		// 右侧文字
+		rightText: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 形状
+		shape: { type: String, default: 'square' },
+		// 尺寸档
+		size: { type: String, default: 'normal' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-capsule'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const firstClass = computed((): string => {
+		return 'cu-capsule__tag cu-capsule__tag--first cu-capsule__tag--first-' + props.shape
+	})
+
+	const lastClass = computed((): string => {
+		return 'cu-capsule__tag cu-capsule__tag--last cu-capsule__tag--last-' + props.shape
+	})
+
+	const firstStyle = computed((): string => {
+		if (props.color == '') { return '' }
+		if (props.color.indexOf('gradient') != -1) { return 'background-image:' + props.color + ';' }
+		return 'background-color:' + props.color + ';'
+	})
+
+	const lastStyle = computed((): string => {
+		if (props.color == '') { return '' }
+		return 'border-color:' + props.color + ';'
+	})
+
+	const firstTextClass = computed((): string => {
+		let c = 'cu-capsule__text'
+		if (props.color != '') { c = c + ' cu-capsule__text--solid' }
+		if (props.size == 'sm') { c = c + ' cu-capsule__text--sm' }
+		return c
+	})
+
+	const lastTextClass = computed((): string => {
+		let c = 'cu-capsule__text'
+		if (props.size == 'sm') { c = c + ' cu-capsule__text--sm' }
+		return c
+	})
+
+	const lastTextStyle = computed((): string => {
+		if (props.color != '') { return 'color:' + props.color + ';' }
+		return ''
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-capsule {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		/* 列向父级下 flex 子项不声明会被拉满整行（同 Ccu-tag:120-124 实测教训）⇒ 按内容宽收 */
+		align-self: flex-start;
+	}
+
+	.cu-capsule__tag {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-capsule__tag--first {
+		border-style: solid;
+		border-width: 0px;
+		background-color: $cu-bg-page;
+	}
+
+	.cu-capsule__tag--last {
+		border-style: solid;
+		border-top-width: 1px;
+		border-right-width: 1px;
+		border-bottom-width: 1px;
+		border-left-width: 0px;
+		border-color: $cu-text-main;
+	}
+
+	.cu-capsule__tag--first-radius {
+		border-top-left-radius: $cu-radius-base;
+		border-bottom-left-radius: $cu-radius-base;
+	}
+
+	.cu-capsule__tag--last-radius {
+		border-top-right-radius: $cu-radius-base;
+		border-bottom-right-radius: $cu-radius-base;
+	}
+
+	.cu-capsule__tag--first-round {
+		border-top-left-radius: $cu-radius-round;
+		border-bottom-left-radius: $cu-radius-round;
+	}
+
+	.cu-capsule__tag--last-round {
+		border-top-right-radius: $cu-radius-round;
+		border-bottom-right-radius: $cu-radius-round;
+	}
+
+
+	.cu-capsule__text {
+		font-size: $cu-font-size-sm;
+		color: $cu-text-main;
+		flex-shrink: 0;
+	}
+
+	.cu-capsule__text--solid {
+		color: $cu-color-white;
+	}
+
+	.cu-capsule__text--sm {
+		font-size: $cu-font-size-xs;
+	}
+</style>

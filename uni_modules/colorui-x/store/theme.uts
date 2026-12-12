@@ -1,0 +1,132 @@
+
+import { ref } from 'vue'
+import { getStorageString, setStorageString } from '../utils/storage.uts'
+
+const KEY_MODE = 'cu-theme-mode'
+const KEY_BRAND = 'cu-theme-brand'
+
+/** 可选主题模式：light 固定浅色 / dark 固定深色 / auto 跟随系统 */
+export const cuThemeModeList: string[] = ['light', 'dark', 'auto']
+
+/** 可选品牌色：blue 为默认（不挂类），其余覆盖主色 */
+export const cuThemeBrandList: string[] = ['blue', 'purple', 'cyan', 'green', 'orange', 'pink']
+
+/** 当前主题模式，取值见 cuThemeModeList */
+export const cuThemeMode = ref<string>('auto')
+
+/** 当前品牌色，取值见 cuThemeBrandList */
+export const cuThemeBrand = ref<string>('blue')
+
+/** 系统（或宿主）当前是否深色 */
+export const cuSystemDark = ref<boolean>(false)
+
+function applyAppTheme(mode: string): void {
+	// #ifdef APP
+	uni.setAppTheme({
+		theme: mode as 'light' | 'dark' | 'auto',
+		fail: (e: IAppThemeFail) => {
+			console.log('setAppTheme fail: ' + e.errMsg)
+		}
+	})
+	// #endif
+}
+
+/** 当前实际是否深色：显式模式优先，auto 看系统 */
+export function cuThemeIsDark(): boolean {
+	if (cuThemeMode.value == 'dark') {
+		return true
+	}
+	if (cuThemeMode.value == 'light') {
+		return false
+	}
+	return cuSystemDark.value
+}
+
+/** 页面根节点要挂的 class 串；只拼单一 class，不依赖复合/后代选择器 */
+export function cuThemeRootClass(): string {
+	const dark = cuThemeIsDark()
+	let cls = 'cu-theme-light'
+	if (dark) {
+		cls = 'cu-theme-dark'
+	}
+	const brand = cuThemeBrand.value
+	if (brand != 'blue') {
+		cls = cls + ' cu-brand-' + brand
+		if (dark) {
+			cls = cls + ' cu-brand-' + brand + '-dark'
+		}
+	}
+	return cls
+}
+
+/**
+ * 原生导航栏 / 状态栏不吃 CSS 变量，只能走 API；页面 onShow 里调一次即可。
+ * App 端 frontColor 只接受 '#ffffff' / '#000000'（dts：uni-navigationBar/utssdk/interface.d.ts:11-14）。
+ */
+export function applyThemeNavigationBar(): void {
+	// #ifdef APP
+	if (cuThemeIsDark()) {
+		uni.setNavigationBarColor({
+			frontColor: '#ffffff',
+			backgroundColor: '#121212'
+		})
+	} else {
+		uni.setNavigationBarColor({
+			frontColor: '#000000',
+			backgroundColor: '#F8F8F8'
+		})
+	}
+	// #endif
+}
+
+/** 切换主题模式并持久化 */
+export function setThemeMode(mode: string): void {
+	cuThemeMode.value = mode
+	setStorageString(KEY_MODE, mode)
+	applyAppTheme(mode)
+}
+
+/** 切换品牌色并持久化 */
+export function setThemeBrand(brand: string): void {
+	cuThemeBrand.value = brand
+	setStorageString(KEY_BRAND, brand)
+}
+
+/** App 启动时调一次：读持久化、取系统主题、订阅系统主题变化 */
+export function initTheme(): void {
+	const savedMode = getStorageString(KEY_MODE, 'auto')
+	cuThemeMode.value = savedMode
+
+	const savedBrand = getStorageString(KEY_BRAND, 'blue')
+	cuThemeBrand.value = savedBrand
+
+	// #ifdef APP
+	uni.getSystemInfo({
+		success: (res: GetSystemInfoResult) => {
+			const t = res.osTheme
+			if (t != null) {
+				cuSystemDark.value = t == 'dark'
+			}
+		}
+	})
+	uni.onOsThemeChange((res: OsThemeChangeResult) => {
+		cuSystemDark.value = res.osTheme == 'dark'
+	})
+	// #endif
+
+	// #ifdef WEB || MP
+	uni.getSystemInfo({
+		success: (res: GetSystemInfoResult) => {
+			const t = res.hostTheme
+			if (t != null) {
+				cuSystemDark.value = t == 'dark'
+			}
+		}
+	})
+	uni.onHostThemeChange((res: OnHostThemeChangeCallbackResult) => {
+		cuSystemDark.value = res.hostTheme == 'dark'
+	})
+	// #endif
+
+	applyAppTheme(cuThemeMode.value)
+}

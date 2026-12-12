@@ -1,0 +1,325 @@
+<template>
+	<view class="cu-dropdown-item" :class="rootClass" :style="customStyle">
+		<view class="cu-dropdown-item__head" :hover-class="hoverClass" @tap="onClick">
+			<text class="cu-dropdown-item__title" :class="titleClass" :style="titleStyle">{{ displayTitle }}</text>
+			<text class="cu-dropdown-item__arrow" :style="arrowStyle">{{ arrowGlyph }}</text>
+		</view>
+		<!-- 遮罩：复用 cu-overlay，z-index 不传 ⇒ 取它自己的契约默认档（cu-overlay.uvue:16 的 10070），本仓不另写数字 -->
+		<cu-overlay v-if="show" :show="true" @click="onMaskTap"></cu-overlay>
+		<!-- 面板：自绘，不引 cu-popup（限制 20 的侧向模式无默认宽 ⇒ 绕开，见报告「已定死路径」段）；
+		   锚点是父件根 .cu-dropdown 的 position: relative（本件根刻意不加 position，见样式段） -->
+		<view v-if="show" class="cu-dropdown-item__panel" :style="panelStyle">
+			<scroll-view v-if="isScroll" class="cu-dropdown-item__body" :style="bodyStyle" scroll-y="true">
+				<view v-if="hasOptions" class="cu-dropdown-item__options">
+					<view v-for="(opt, idx) in optionItems" :key="idx" class="cu-dropdown-item__option" :hover-class="optionHoverClass" @tap="onOptionTap(opt)">
+						<text class="cu-dropdown-item__option__text" :class="optionTextClass(opt)">{{ optionLabel(opt) }}</text>
+					</view>
+				</view>
+				<view v-else class="cu-dropdown-item__options">
+					<slot>
+						<text class="cu-dropdown-item__empty">{{ t('common.noOptions') }}</text>
+					</slot>
+				</view>
+			</scroll-view>
+			<view v-else class="cu-dropdown-item__body">
+				<view v-if="hasOptions" class="cu-dropdown-item__options">
+					<view v-for="(opt, idx) in optionItems" :key="idx" class="cu-dropdown-item__option" :hover-class="optionHoverClass" @tap="onOptionTap(opt)">
+						<text class="cu-dropdown-item__option__text" :class="optionTextClass(opt)">{{ optionLabel(opt) }}</text>
+					</view>
+				</view>
+				<view v-else class="cu-dropdown-item__options">
+					<slot>
+						<text class="cu-dropdown-item__empty">{{ t('common.noOptions') }}</text>
+					</slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	//   （cmp 无差异，二者 md5 同前缀 62c4703、均 3395 B）⇒ 子件的模板与实现体不在盘上，只有它的 props.js 可信。
+	// emits：click / change / close 三条。
+	//   本仓无 $slots 探测先例（全仓零命中）⇒ 优先级改为静态判定：options 非空 ⇒ 渲染列表、忽略 slot；options 为空 ⇒ 渲染 slot，slot 也没传 ⇒ 兜底文案「无选项」
+	//
+	// 父子契约（与 cu-collapse / cu-grid / cu-radio 同一族口径）：
+	// 且子件是父件 slot 的内容（编译作用域归使用者）⇒ 父件既收不到子件 emit，也拿不到子件列表。
+	// 落地写法：展开态抬成显式 prop `show`（先例 Ccu-collapse-item:63 的 expanded、Ccu-radio 的 checked），
+	// 本件不感知父容器：脱离 cu-dropdown 单独用时，面板的绝对定位锚点会落到使用侧最近的定位祖先，属预期边界，见样式段。
+	import CuOverlay from '../cu-overlay/cu-overlay.uvue'
+	import { cuT } from '../../store/locale.uts'
+
+	// 模板不能直接调外部导入的函数（实测报「找不到名称 invoke」）⇒ 本地包一层别名
+	const t = (key: string): string => cuT(key)
+
+	const props = defineProps({
+		// 当前值
+		value: { type: String, default: '' },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 选项数组
+		options: { type: Array, default: (): UTSJSONObject[] => [] },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 'auto' 与空串 ⇒ 面板随内容高；其余取值 ⇒ 必须是带单位的确定长度串（如 400rpx），面板内改为可滚动。
+		// 高度
+		height: { type: String, default: 'auto' },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: true },
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 激活态样式对象
+		activeStyle: { type: String, default: '' },
+		// 未激活态样式对象
+		inactiveStyle: { type: String, default: '' },
+		// 标题字号
+		titleSize: { type: Number, default: 14 },
+		// 菜单图标
+		menuIcon: { type: String, default: '▾' },
+		// 菜单图标尺寸
+		menuIconSize: { type: Number, default: 14 },
+		// 圆角半径
+		borderRadius: { type: String, default: '' },
+		// 点击遮罩是否关闭
+		closeOnClickMask: { type: Boolean, default: true },
+		// 点击自身是否关闭
+		closeOnClickSelf: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'change', 'close'])
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// props.options 声明为 type: Array ⇒ uts 侧元素静态类型是 Any?，传进 UTSJSONObject 形参会被 kotlin 拒，
+	// 收法沿用本仓已实测口径（Ccu-tabs:71-73 的 `as UTSJSONObject`）
+	const optionItems = computed((): UTSJSONObject[] => {
+		const out: UTSJSONObject[] = []
+		for (const it of props.options) { out.push(it as UTSJSONObject) }
+		return out
+	})
+
+	const hasOptions = computed((): boolean => {
+		return props.options.length > 0
+	})
+
+	const isScroll = computed((): boolean => {
+		return props.height != 'auto' && props.height != ''
+	})
+
+	// 取 option 的字段并转串：括号取值 + `'' + v` 的形态照 Ccu-tabs:83-87 的 labelOf（已实测可编译）
+	function fieldOf(item: UTSJSONObject, key: string): string {
+		const v = item[key]
+		if (v == null) { return '' }
+		return '' + v
+	}
+
+	function optionLabel(item: UTSJSONObject): string {
+		const label = fieldOf(item, 'label')
+		if (label != '') { return label }
+		return fieldOf(item, 'value')
+	}
+
+	const selectedLabel = computed((): string => {
+		if (props.value == '') { return '' }
+		const items = optionItems.value
+		for (const it of items) {
+			if (fieldOf(it, 'value') == props.value) { return optionLabel(it) }
+		}
+		return ''
+	})
+
+	const displayTitle = computed((): string => {
+		if (selectedLabel.value != '') { return selectedLabel.value }
+		return props.title
+	})
+
+	// 使用侧自定义 menuIcon 时两态都原样透传（本仓无从猜它的展开态字符），需自行处理方向
+	const arrowGlyph = computed((): string => {
+		if (props.show && props.menuIcon == '▾') { return '▴' }
+		return props.menuIcon
+	})
+
+	const titleClass = computed((): string => {
+		if (props.disabled) { return ' cu-dropdown-item__title--disabled' }
+		return ''
+	})
+
+	// 自定义样式：字号档（titleSize ×2）先写，自定义串后写 ⇒ 同一条 color / font-size 由后写的胜出（层叠顺序，本仓不用括号函数与强制覆盖写法）；
+	// disabled 时整条内联不发 ⇒ 第 13 条的置灰不被使用侧 color 压制（与 Ccu-tabs:107-108 那条「内联压制禁用色」的已知损失相反，本件选择让契约赢）
+	const titleStyle = computed((): string => {
+		if (props.disabled) { return '' }
+		let s = 'font-size: ' + (props.titleSize * 2).toString() + 'rpx;'
+		if (props.show) {
+			if (props.activeStyle != '') { s = s + props.activeStyle + ';' }
+			return s
+		}
+		if (props.inactiveStyle != '') { s = s + props.inactiveStyle + ';' }
+		return s
+	})
+
+	const arrowStyle = computed((): string => {
+		return 'font-size: ' + (props.menuIconSize * 2).toString() + 'rpx;'
+	})
+
+	const panelStyle = computed((): string => {
+		if (props.borderRadius == '') { return '' }
+		const r = props.borderRadius
+		return 'border-bottom-left-radius: ' + r + ';border-bottom-right-radius: ' + r + ';'
+	})
+
+	// 面板体高度：只有确定长度才能滚动，所以直接把使用侧字符串交给样式层（照 Ccu-skeleton:24 的百分比直传口径，不做单位换算）
+	const bodyStyle = computed((): string => {
+		return 'height: ' + props.height + ';'
+	})
+
+	// 只换字色不加勾字符（未点名新增视觉），色档见样式段
+	function optionTextClass(item: UTSJSONObject): string {
+		if (props.value == '') { return '' }
+		if (fieldOf(item, 'value') == props.value) { return ' cu-dropdown-item__option__text--selected' }
+		return ''
+	}
+
+	const hoverClass = computed((): string => {
+		if (props.disabled) { return '' }
+		return 'cu-dropdown-item__head--hover'
+	})
+
+	const optionHoverClass = computed((): string => {
+		if (props.disabled) { return '' }
+		return 'cu-dropdown-item__option--hover'
+	})
+
+	// 已展开时按 closeOnClickSelf 决定收起还是什么都不做（第 5 条），未展开时上抛 click 交给使用侧置 show
+	function onClick() {
+		if (props.disabled) { return }
+		if (props.show) {
+			if (props.closeOnClickSelf) { emit('close') }
+			return
+		}
+		emit('click')
+	}
+
+	// 遮罩点击：只有 closeOnClickMask 为真才收起（触发条件形态照 Ccu-popup:101 的 overlayClick）
+	function onMaskTap() {
+		if (props.closeOnClickMask) { emit('close') }
+	}
+
+	// 选项点击：先上抛选中值，再按 closeOnClickOverlay 决定是否收起（逐字照 Ccu-action-sheet 的 onSelect 两步式：emit('select') 后条件 emit('close')）
+	function onOptionTap(item: UTSJSONObject) {
+		if (props.disabled) { return }
+		const selected = fieldOf(item, 'value')
+		emit('change', selected)
+		if (props.closeOnClickOverlay) { emit('close') }
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-dropdown-item {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.cu-dropdown-item__head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		position: relative;
+		z-index: $cu-z-popup;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-dropdown-item__title {
+		color: $cu-text-placeholder;
+	}
+
+	.cu-dropdown-item__title--disabled {
+		color: $cu-border-dark;
+	}
+
+	/* 方向指示字符：字号由 arrowStyle 内联给；色取占位灰，同 Ccu-collapse-item:185-188 的箭头档 */
+	.cu-dropdown-item__arrow {
+		margin-left: $cu-space-xs;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-dropdown-item__head--hover {
+		background-color: $cu-bg-page;
+	}
+
+	.cu-dropdown-item__panel {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		z-index: $cu-z-notify;
+		display: flex;
+		flex-direction: column;
+		background-color: $cu-bg-surface;
+	}
+
+	/* 面板体：滚动档时由 bodyStyle 给确定高度（scroll-view 只有拿到高度才会滚，无高度即随内容） */
+	.cu-dropdown-item__body {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-dropdown-item__options {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-dropdown-item__option {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		flex-shrink: 0;
+	}
+
+	.cu-dropdown-item__option__text {
+		font-size: $cu-font-size-base;
+		color: $cu-text-main;
+	}
+
+	.cu-dropdown-item__option__text--selected {
+		color: $cu-color-blue;
+		font-weight: bold;
+	}
+
+	.cu-dropdown-item__option--hover {
+		background-color: $cu-bg-page;
+	}
+
+	.cu-dropdown-item__empty {
+		text-align: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+	}
+</style>

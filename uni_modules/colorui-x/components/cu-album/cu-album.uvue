@@ -1,0 +1,171 @@
+<template>
+	<view :class="rootClass" :style="[customStyle]">
+		<view v-for="(row, ri) in visibleRows" :key="ri" class="cu-album__row">
+			<view v-for="(item, ci) in row" :key="ci" class="cu-album__row__wrapper" :style="cellStyle(ri, ci)" @tap="onTapCell(item)">
+				<image class="cu-album__row__wrapper__image" :src="item" :mode="imageMode" :style="imageStyle"></image>
+			</view>
+		</view>
+		<view v-if="moreText != ''" class="cu-album__more" :style="moreStyle">
+			<text class="cu-album__more__text">{{ moreText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	// ③ keyName 服务于「对象元素取属性」（getSrc，:182-186），
+	// `<image>` 标签本仓有先例（Ccu-image:3、Ccu-avatar、Ccu-chat、Ccu-swiper），但 `:mode` 动态串与相对路径 :src 在本件档未实测；
+	const props = defineProps({
+		// 图片地址数组
+		urls: { type: Array, default: (): Array<string> => [] },
+		// 取图键名
+		keyName: { type: String, default: '' },
+		// 单选尺寸
+		singleSize: { type: Number, default: 180 },
+		// 多选数量
+		multipleSize: { type: Number, default: 70 },
+		// 间距
+		space: { type: Number, default: 6 },
+		// 声明未消费：理由见文件头 ①
+		// 单选模式
+		singleMode: { type: String, default: 'scaleToFill' },
+		// 多选模式
+		multipleMode: { type: String, default: 'aspectFill' },
+		// 最大数量
+		maxCount: { type: Number, default: 9 },
+		// 是否预览原图
+		previewFullImage: { type: Boolean, default: true },
+		// 行数
+		rowCount: { type: Number, default: 3 },
+		// 是否显示更多
+		showMore: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['albumWidth'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-album'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const urlList = computed((): Array<string> => {
+		const out: Array<string> = []
+		const src = props.urls
+		for (let i: number = 0; i < src.length; i++) { out.push(src[i] as string) }
+		return out
+	})
+
+	const isSingle = computed((): boolean => {
+		return urlList.value.length == 1
+	})
+
+	const visibleRows = computed((): Array<Array<string>> => {
+		const rows: Array<Array<string>> = []
+		const list = urlList.value
+		let limit = list.length
+		if (props.maxCount < limit) { limit = props.maxCount }
+		let row: Array<string> = []
+		for (let i: number = 0; i < limit; i++) {
+			row.push(list[i])
+			if (props.rowCount > 0 && row.length == props.rowCount) {
+				rows.push(row)
+				row = []
+			}
+		}
+		if (row.length > 0) { rows.push(row) }
+		return rows
+	})
+
+	const imageMode = computed((): string => {
+		if (isSingle.value) { return 'widthFix' }
+		return props.multipleMode
+	})
+
+	const imageStyle = computed((): string => {
+		if (isSingle.value) { return 'width:' + (props.singleSize * 2).toString() + 'rpx;' }
+		const s = (props.multipleSize * 2).toString() + 'rpx;'
+		return 'width:' + s + 'height:' + s
+	})
+
+	const moreStyle = computed((): string => {
+		const s = (props.multipleSize * 2).toString() + 'rpx;'
+		return 'width:' + s + 'height:' + s + 'margin-top:' + (props.space * 2).toString() + 'rpx;'
+	})
+
+	function cellStyle(ri: number, ci: number): string {
+		const rows = visibleRows.value
+		const gap = (props.space * 2).toString() + 'rpx;'
+		let s = ''
+		if (ci != rows[ri].length - 1) { s = s + 'margin-right:' + gap }
+		if (ri != rows.length - 1) { s = s + 'margin-bottom:' + gap }
+		return s
+	}
+
+	const moreText = computed((): string => {
+		if (!props.showMore) { return '' }
+		const n = urlList.value.length - props.maxCount
+		if (n <= 0) { return '' }
+		return '+' + n.toString()
+	})
+
+	function onTapCell(url: string) {
+		if (!props.previewFullImage) { return }
+		uni.previewImage({
+			current: url,
+			urls: urlList.value,
+			fail: () => { cuWarn('[cu-album] previewImage 失败') }
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-album {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cu-album__row {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.cu-album__row__wrapper {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.cu-album__row__wrapper__image {
+		flex-shrink: 0;
+	}
+
+	.cu-album__more {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		align-self: flex-start;
+		background-color: $cu-bg-skeleton;
+		border-radius: $cu-radius-base;
+		flex-shrink: 0;
+	}
+
+	.cu-album__more__text {
+		color: $cu-text-main;
+		font-size: $cu-font-size-sm;
+		flex-shrink: 1;
+	}
+</style>

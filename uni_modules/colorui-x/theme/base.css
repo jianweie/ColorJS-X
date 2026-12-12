@@ -1,0 +1,403 @@
+
+
+
+.solid {
+	position: relative;
+	border-left-width: 1px;
+	border-right-width: 1px;
+	border-top-width: 1px;
+	border-bottom-width: 1px;
+	border-style: solid;
+}
+
+/* Android 原生对「声明了 border-style 但未声明宽度的边」不取 0，会连默认宽度一起画上：
+   实测 _shots/run-debug-style-04.png 的 .solid-top / .dashed-top 与 -05.png 的 .cu-hairline-*，
+   单边类全部渲染成四边有线 ⇒ 单边类必须把余下三边显式写 0px（与 cu-tag 基类同因同治）。 */
+.solid-top {
+	position: relative;
+	border-top-width: 1px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+.solid-right {
+	position: relative;
+	border-right-width: 1px;
+	border-top-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+.solid-bottom {
+	position: relative;
+	border-bottom-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+.solid-left {
+	position: relative;
+	border-left-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-style: solid;
+}
+
+.dashed {
+	position: relative;
+	border-left-width: 1px;
+	border-right-width: 1px;
+	border-top-width: 1px;
+	border-bottom-width: 1px;
+	border-style: dashed;
+}
+
+.dashed-top {
+	position: relative;
+	border-top-width: 1px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: dashed;
+}
+
+.dashed-right {
+	position: relative;
+	border-right-width: 1px;
+	border-top-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: dashed;
+}
+
+.dashed-bottom {
+	position: relative;
+	border-bottom-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-left-width: 0px;
+	border-style: dashed;
+}
+
+.dashed-left {
+	position: relative;
+	border-left-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-style: dashed;
+}
+
+
+.cu-hairline-host {
+	position: relative;
+	overflow: hidden;
+}
+
+.cu-hairline {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	border-left-width: 1px;
+	border-right-width: 1px;
+	border-top-width: 1px;
+	border-bottom-width: 1px;
+	border-style: solid;
+}
+
+.cu-hairline-top {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	border-top-width: 1px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+.cu-hairline-bottom {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	border-bottom-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+.cu-hairline-left {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	border-left-width: 1px;
+	border-top-width: 0px;
+	border-right-width: 0px;
+	border-bottom-width: 0px;
+	border-style: solid;
+}
+
+.cu-hairline-right {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	border-right-width: 1px;
+	border-top-width: 0px;
+	border-bottom-width: 0px;
+	border-left-width: 0px;
+	border-style: solid;
+}
+
+
+.shadow {
+	position: relative;
+}
+
+/* 本仓新增：阴影层节点，挂在 .shadow 容器内、内容节点之前（z 序由书写顺序决定，蒸汽模式无 z-index 依赖时更安全） */
+.cu-shadow-layer {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+
+
+.cu-shadow-layer--lg {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+
+.shadow-warp {
+	position: relative;
+}
+
+.cu-shadow-warp__left {
+	position: absolute;
+	left: 0;
+	width: 50%;
+	bottom: 0;
+}
+
+.cu-shadow-warp__right {
+	position: absolute;
+	right: 0;
+	width: 50%;
+	bottom: 0;
+}
+
+.shadow-blur {
+	position: relative;
+}
+
+
+.fixed {
+	width: 100%;
+	flex-shrink: 0;
+}
+
+.cu-page {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	width: 100%;
+}
+
+/* 本仓新增：骨架中段，唯一可滚动区 */
+.cu-page__body {
+	flex: 1;
+}
+
+.fixed--top {
+	width: 100%;
+	flex-shrink: 0;
+}
+
+.fixed--bottom {
+	width: 100%;
+	flex-shrink: 0;
+}
+
+.foot {
+	width: 100%;
+	flex-shrink: 0;
+}
+
+.cu-tabbar-height {
+	flex-shrink: 0;
+}
+
+
+
+.cu-bar__action {
+	position: relative;
+	flex-direction: row;
+	align-items: center;
+	font-size: 28px;
+	min-height: 28px;
+}
+
+.cu-bar__content {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	z-index: 1;
+}
+
+.cu-bar__search-form {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1;
+}
+
+.cu-bar__btn-group {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.cu-list__item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	position: relative;
+}
+
+.cu-list__item--menu-avatar {
+	flex-direction: row;
+	align-items: center;
+}
+
+.cu-capsule__tag {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.cu-capsule__tag--first {
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.cu-capsule__tag--last {
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+
+.cu-avatar__text {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.cu-avatar-group__avatar {
+	position: relative;
+}
+
+.load-progress__bar {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	/* 宽度由组件运行时按进度百分比给，本层不设固定 旧单位 值 */
+}
+
+.load-progress__spinner {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.load-progress__spinner-ring {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	border-left-width: 1px;
+	border-right-width: 1px;
+	border-top-width: 1px;
+	border-bottom-width: 1px;
+	border-style: solid;
+}
+
+
+.cu-item--first {
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
+.cu-item--last {
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.cu-hide {
+	display: none;
+}
+
+
+.cu-mask {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.cu-modal__dialog {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.cu-dialog__content {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+
+/* 本仓新增：渐变降级挂载位。渐变类（bg-gradual-*）由 token 层给底色，本层不写颜色。 */
+.cu-gradient-fallback {
+	background-image: none;
+}

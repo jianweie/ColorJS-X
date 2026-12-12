@@ -1,0 +1,179 @@
+<template>
+	<view class="cu-timeline-item" :class="rootClass" :style="customStyle">
+		<view v-if="time != ''" class="cu-timeline-item__time">
+			<text class="cu-timeline-item__time__text">{{ time }}</text>
+		</view>
+		<view class="cu-timeline-item__row">
+			<view class="cu-timeline-item__rail">
+				<view class="cu-timeline-item__line cu-timeline-item__line--top"></view>
+				<view class="cu-timeline-item__dot">
+					<cu-icon v-if="iconName != '' && color != ''" :name="iconName" size="28rpx" :color="color"></cu-icon>
+					<cu-icon v-else-if="iconName != ''" :name="iconName" size="28rpx"></cu-icon>
+					<view v-else class="cu-timeline-item__dot__core" :style="dotCoreStyle"></view>
+				</view>
+				<view class="cu-timeline-item__line cu-timeline-item__line--bottom"></view>
+			</view>
+			<view class="cu-timeline-item__body">
+				<view v-if="content != ''" class="cu-timeline-item__content" :style="contentStyle">
+					<text class="cu-timeline-item__content__text" :style="textStyle">{{ content }}</text>
+				</view>
+				<slot></slot>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	//   ⇒ 本仓改为列向三段（上线段 / 圆点 / 下线段），靠 flex 分配撑满，视觉等价、零 z 序依赖。
+	// 父子契约：与 cu-timeline 之间零 JS 耦合（props 下发 + emit 上抛之外无第三条通道；本项无事件可上抛，emits 为零）。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 时间
+		time: { type: String, default: '' },
+		//   而 cu-icon 的 size 默认 '28px'（cu-icon.uvue:15-19，px 档≈本仓 56rpx）⇒ 不显式覆盖会把 50rpx 的圆点底盒撑破
+		// 图标名称
+		icon: { type: String, default: 'cuIcon-radioboxfill' },
+		// 内容文字
+		content: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const contentStyle = computed((): string => {
+		if (props.bgColor != '') { return 'background-color:' + props.bgColor + ';' }
+		return ''
+	})
+
+	const textStyle = computed((): string => {
+		if (props.color != '') { return 'color:' + props.color + ';' }
+		return ''
+	})
+
+	//   cuIcon 字体里的实心点）⇒ 图标字体未落地（阻塞项 B5）时，本仓这一档只剩 50rpx 白盒、在白色卡片上零像素，
+	const dotCoreStyle = computed((): string => {
+		if (props.color != '') { return 'background-color:' + props.color + ';' }
+		return ''
+	})
+
+	//   走的仍是 cu-icon 空壳分支 ⇒ 上一步只修到了显式传 `icon=""` 的少数场景，真机复拍（`_shots/w2i/glyph-cu-timeline.png`
+	//   对旧帧 `_shots/w2/cu-timeline.png`，#d0d0d0 采样像素 2,565 → 2,565 逐位相同）证明第 1 节三个节点依旧零像素。
+	//   该字形本身就是「圆环套实心点」，与 CSS 实心点同义，故把它单独归到无 icon 档：默认档立刻可见，且不改 `icon` 的
+	//   对外契约（传别的名字仍走 cu-icon，等 B5 落地后自然恢复）。传 `icon="cuIcon-radioboxfill"` 的使用者同样拿到 CSS 点，
+	//   视觉与字体档一致，属等价替换。
+	const iconName = computed((): string => {
+		if (props.icon == 'cuIcon-radioboxfill') { return '' }
+		return props.icon
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* ============ 根与行容器 ============ */
+	.cu-timeline-item {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+	}
+
+	.cu-timeline-item__row {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+		padding-right: $cu-space-base;
+		padding-bottom: $cu-space-base;
+	}
+
+	/* 列向三段：上线段 / 圆点 / 下线段；align-items: center 把 1px 线对到圆点中轴上 */
+	.cu-timeline-item__rail {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-timeline-item__line {
+		width: 1px;
+		background-color: $cu-border-base;
+	}
+
+	.cu-timeline-item__line--top {
+		height: $cu-space-base;
+	}
+
+	.cu-timeline-item__line--bottom {
+		flex: 1;
+	}
+
+	.cu-timeline-item__dot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: $cu-space-xl;
+		height: $cu-space-xl;
+		background-color: $cu-bg-surface;
+	}
+
+	/* 无 icon 档的实心点（成因见脚本段 dotCoreStyle 注）：直径沿用原 cu-icon 的 28rpx 口径（:46-47 的 size 论证），
+	   居中在 50rpx 白盒内；圆角走 $cu-radius-circle，不用 border 拼（单边 border 会被补画成四边，见限制说明） */
+	.cu-timeline-item__dot__core {
+		width: 28rpx;
+		height: 28rpx;
+		border-radius: $cu-radius-circle;
+		background-color: $cu-border-dark;
+		flex-shrink: 0;
+	}
+
+	/* ============ 右侧内容区 ============ */
+	.cu-timeline-item__body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		margin-left: $cu-space-base;
+	}
+
+	.cu-timeline-item__content {
+		display: flex;
+		flex-direction: row;
+		align-self: flex-start;
+		padding: $cu-space-base;
+		border-radius: $cu-radius-base;
+		background-color: $cu-bg-page;
+	}
+
+	.cu-timeline-item__content__text {
+		font-size: $cu-font-size-base;
+		color: $cu-text-main;
+		line-height: 1.6;
+	}
+
+	.cu-timeline-item__time {
+		display: flex;
+		flex-direction: row;
+		align-self: flex-start;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+	}
+
+	.cu-timeline-item__time__text {
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+	}
+</style>

@@ -1,0 +1,235 @@
+<template>
+	<view class="cu-subsection" :class="rootClass" :style="[customStyle, wrapperStyle]">
+		<view class="cu-subsection__bar" :class="barClass" :style="barStyle"></view>
+		<view v-for="(label, index) in labels" :key="index" class="cu-subsection__item" :class="itemClasses[index]" :style="itemStyle" @tap="onChange(index)">
+			<text class="cu-subsection__item__text" :class="textClasses[index]" :style="textStyles[index]">{{ label }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 改为「滑块宽 = 100/list.length%、位移 = current*100%（自身宽度倍数）」的纯百分比表达（子项一律 flex:1 等宽，二者数学等价）。
+	// 组件自包含：不依赖 base.css / layout.css 全局类
+
+	const props = defineProps({
+		// 列表数据
+		list: { type: Array, default: (): string[] => [] },
+		// 当前索引
+		current: { type: Number, default: 0 },
+		// 激活态颜色
+		activeColor: { type: String, default: '#3c9cff' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '#303133' },
+		// 模式
+		mode: { type: String, default: 'button' },
+		// 字号
+		fontSize: { type: Number, default: 12 },
+		// 是否加粗
+		bold: { type: Boolean, default: true },
+		// 背景色
+		bgColor: { type: String, default: '#eeeeef' },
+		// 取图键名
+		keyName: { type: String, default: 'name' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-subsection'
+		c = c + ' cu-subsection--' + props.mode
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const wrapperStyle = computed((): string => {
+		if (props.mode == 'button') { return 'background-color:' + props.bgColor + ';' }
+		return ''
+	})
+
+	const barClass = computed((): string => {
+		let c = 'cu-subsection__bar'
+		if (props.mode == 'button') { return c + ' cu-subsection__bar--button' }
+		if (props.list.length == 0) { return c }
+		if (props.current == 0) { return c + ' cu-subsection__bar--first' }
+		if (props.current == props.list.length - 1) { return c + ' cu-subsection__bar--last' }
+		return c + ' cu-subsection__bar--center'
+	})
+
+	const barStyle = computed((): string => {
+		if (props.list.length == 0) { return '' }
+		let s = 'width:' + (100 / props.list.length) + '%;'
+		s = s + 'transform:translateX(' + (props.current * 100) + '%);'
+		if (props.mode == 'subsection') { s = s + 'background-color:' + props.activeColor + ';' }
+		return s
+	})
+
+	const itemStyle = computed((): string => {
+		if (props.mode != 'subsection') { return '' }
+		return 'border-style:solid;border-top-width:1px;border-left-width:1px;border-bottom-width:1px;border-right-width:1px;border-color:' + props.activeColor + ';'
+	})
+
+	// Array 型 prop 的元素静态类型本仓无实测（`type: Array` + 工厂 `(): string[]` 在 UTS 侧推成 Array<string> 还是 Array<any> 未知）
+	// → 统一 `'' +` 强制成字符串再进模板插值（同 cu-tabs.uvue:89 的收口写法），两种推断下都成立
+	const labels = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < props.list.length; i++) {
+			out.push('' + props.list[i])
+		}
+		return out
+	})
+
+	const itemClasses = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < props.list.length; i++) {
+			let c = 'cu-subsection__item'
+			if (props.mode == 'subsection') { c = c + ' cu-subsection__item--framed' }
+			if (i < props.list.length - 1) { c = c + ' cu-subsection__item--no-border-right' }
+			if (i == 0) { c = c + ' cu-subsection__item--first' }
+			if (i == props.list.length - 1) { c = c + ' cu-subsection__item--last' }
+			out.push(c)
+		}
+		return out
+	})
+
+	const textClasses = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < props.list.length; i++) {
+			let c = 'cu-subsection__item__text'
+			if (props.mode == 'subsection' && props.current == i) { c = c + ' cu-subsection__item__text--active' }
+			out.push(c)
+		}
+		return out
+	})
+
+	const textStyles = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < props.list.length; i++) {
+			let s = 'font-size:' + (props.fontSize * 2) + 'rpx;'
+			s = s + 'font-weight:' + ((props.bold && props.current == i) ? 'bold;' : 'normal;')
+			const active = props.current == i
+			if (props.mode == 'subsection') {
+				if (!active) { s = s + 'color:' + props.inactiveColor + ';' }
+			} else {
+				s = s + 'color:' + (active ? props.activeColor : props.inactiveColor) + ';'
+			}
+			out.push(s)
+		}
+		return out
+	})
+
+	function onChange(index: number) {
+		emit('change', index)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-subsection {
+		display: flex;
+		flex-direction: row;
+		position: relative;
+		overflow: hidden;
+		width: 100%;
+		align-items: stretch;
+	}
+
+	.cu-subsection--button {
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-subsection--subsection {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-subsection__bar {
+		position: absolute;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		flex-shrink: 0;
+		transition-property: transform;
+		transition-duration: 0.3s;
+		transition-timing-function: ease-in-out;
+	}
+
+	.cu-subsection__bar--button {
+		top: $cu-space-xs;
+		bottom: $cu-space-xs;
+		background-color: $cu-bg-surface;
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-subsection__bar--first {
+		border-top-left-radius: $cu-radius-base;
+		border-bottom-left-radius: $cu-radius-base;
+		border-top-right-radius: $cu-radius-none;
+		border-bottom-right-radius: $cu-radius-none;
+	}
+
+	.cu-subsection__bar--center {
+		border-top-left-radius: $cu-radius-none;
+		border-bottom-left-radius: $cu-radius-none;
+		border-top-right-radius: $cu-radius-none;
+		border-bottom-right-radius: $cu-radius-none;
+	}
+
+	.cu-subsection__bar--last {
+		border-top-left-radius: $cu-radius-none;
+		border-bottom-left-radius: $cu-radius-none;
+		border-top-right-radius: $cu-radius-base;
+		border-bottom-right-radius: $cu-radius-base;
+	}
+
+	.cu-subsection__item {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		justify-content: center;
+		align-items: center;
+		position: relative;
+	}
+
+	/* 描边宽度/颜色由内联给（色是 prop）；本类只声明「有边框」这一结构位，供内联的 border-color 生效 */
+	.cu-subsection__item--framed {
+		border-style: solid;
+	}
+
+	.cu-subsection__item--first {
+		border-top-left-radius: $cu-radius-base;
+		border-bottom-left-radius: $cu-radius-base;
+	}
+
+	.cu-subsection__item--last {
+		border-top-right-radius: $cu-radius-base;
+		border-bottom-right-radius: $cu-radius-base;
+	}
+
+	.cu-subsection__item--no-border-right {
+		flex-shrink: 0;
+	}
+
+	.cu-subsection__item__text {
+		display: flex;
+		flex-shrink: 0;
+		transition-property: color;
+		transition-duration: 0.3s;
+	}
+
+	.cu-subsection__item__text--active {
+		color: $cu-color-white;
+	}
+</style>

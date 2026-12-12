@@ -1,0 +1,210 @@
+<template>
+	<view v-if="visible" class="cu-alert" :class="rootClass" :style="[customStyle]" @tap.stop="onClick">
+		<view v-if="showIcon" class="cu-alert__icon">
+			<cu-icon :name="iconName" />
+		</view>
+		<view class="cu-alert__content" :class="contentClass">
+			<text v-if="title != ''" class="cu-alert__content__title" :class="textClass" :style="textStyle">{{ title }}</text>
+			<text v-if="description != ''" class="cu-alert__content__desc" :class="textClass" :style="textStyle">{{ description }}</text>
+		</view>
+		<view v-if="closable" class="cu-alert__close" @tap.stop="onClose">
+			<cu-icon name="cuIcon-close" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 标题文字
+		title: { type: String, default: '' },
+		// 类型
+		type: { type: String, default: 'warning' },
+		// 描述文字
+		description: { type: String, default: '' },
+		// 是否可关闭
+		closable: { type: Boolean, default: false },
+		// 是否显示图标
+		showIcon: { type: Boolean, default: false },
+		// 特效类型
+		effect: { type: String, default: 'light' },
+		// 是否居中
+		center: { type: Boolean, default: false },
+		// 字号
+		fontSize: { type: Number, default: 14 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const visible = ref(true)
+
+	const iconName = computed((): string => {
+		if (props.type == 'success') { return 'cuIcon-roundcheckfill' }
+		if (props.type == 'error') { return 'cuIcon-roundclosefill' }
+		if (props.type == 'warning') { return 'cuIcon-warnfill' }
+		if (props.type == 'info') { return 'cuIcon-infofill' }
+		if (props.type == 'primary') { return 'cuIcon-more' }
+		return 'cuIcon-warnfill'
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-alert cu-alert--' + props.type + '--' + props.effect
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const contentClass = computed((): string => {
+		if (props.closable) { return 'cu-alert__content cu-alert__content--closable' }
+		return 'cu-alert__content'
+	})
+
+	const textClass = computed((): string => {
+		if (props.effect == 'dark') { return 'cu-alert__text--dark' }
+		return 'cu-alert__text--' + props.type + '--light'
+	})
+
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.fontSize * 2).toString() + 'rpx;'
+		if (props.center) {
+			s = s + 'text-align:center;'
+		} else {
+			s = s + 'text-align:left;'
+		}
+		return s
+	})
+
+	function onClick() {
+		emit('click')
+	}
+
+	function onClose() {
+		visible.value = false
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-alert {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: $cu-space-sm;
+		border-radius: $cu-radius-base;
+		background-color: $cu-color-blue;
+	}
+
+	.cu-alert--primary--dark {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-alert--primary--light {
+		background-color: $cu-bg-blue-light;
+	}
+
+	.cu-alert--error--dark {
+		background-color: $cu-color-red;
+	}
+
+	.cu-alert--error--light {
+		background-color: $cu-bg-red-light;
+	}
+
+	.cu-alert--success--dark {
+		background-color: $cu-color-green;
+	}
+
+	.cu-alert--success--light {
+		background-color: $cu-bg-green-light;
+	}
+
+	.cu-alert--warning--dark {
+		background-color: $cu-color-orange;
+	}
+
+	.cu-alert--warning--light {
+		background-color: $cu-bg-orange-light;
+	}
+
+	.cu-alert--info--dark {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-alert--info--light {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-alert__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-alert__content {
+		display: flex;
+		flex-direction: column;
+		flex-grow: 1;
+		flex-shrink: 1;
+		flex-basis: 0;
+	}
+
+	.cu-alert__content--closable {
+		padding-right: $cu-space-lg;
+	}
+
+	.cu-alert__content__title {
+		flex-shrink: 0;
+		color: $cu-color-white;
+		font-size: $cu-font-size-base;
+		font-weight: bold;
+		margin-bottom: $cu-space-xs;
+	}
+
+	.cu-alert__content__desc {
+		color: $cu-color-white;
+		font-size: $cu-font-size-base;
+	}
+
+	.cu-alert__text--primary--light {
+		color: $cu-color-blue;
+	}
+
+	.cu-alert__text--success--light {
+		color: $cu-color-green;
+	}
+
+	.cu-alert__text--warning--light {
+		color: $cu-color-orange;
+	}
+
+	.cu-alert__text--error--light {
+		color: $cu-color-red;
+	}
+
+	.cu-alert__text--info--light {
+		color: $cu-color-grey;
+	}
+
+	.cu-alert__close {
+		position: absolute;
+		top: $cu-space-sm;
+		right: $cu-space-sm;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+</style>

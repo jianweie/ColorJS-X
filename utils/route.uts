@@ -1,0 +1,58 @@
+// ColorJS-X 内置页面跳转与 URL 参数工具（不依赖 colorui-x）。
+// 为什么四分支显式写：UTS 不支持 `uni[type](...)` 动态派发。
+// 日志前缀统一 `[colorjs-x]`：工具层不冒充组件名，组件名由调用方写进文案。
+
+import { cuWarn } from './logger.uts'
+
+// url 空串直接 return；type 只认四档，其余值静默不跳。
+export function openPage(url: string, type: string = 'navigateTo'): void {
+	if (url == '') {
+		return
+	}
+	if (type == 'navigateTo') {
+		uni.navigateTo({ url: url, fail: () => { cuWarn('[colorjs-x] navigateTo 失败: ' + url) } })
+	} else if (type == 'redirectTo') {
+		uni.redirectTo({ url: url, fail: () => { cuWarn('[colorjs-x] redirectTo 失败: ' + url) } })
+	} else if (type == 'switchTab') {
+		uni.switchTab({ url: url, fail: () => { cuWarn('[colorjs-x] switchTab 失败: ' + url) } })
+	} else if (type == 'reLaunch') {
+		uni.reLaunch({ url: url, fail: () => { cuWarn('[colorjs-x] reLaunch 失败: ' + url) } })
+	}
+}
+
+// 只做一层编码：值是标量就 toString 后编码，嵌套对象不在本函数处理。
+// params 为空对象时返回不带 `?` 的原 path。
+export function buildUrl(path: string, params: UTSJSONObject): string {
+	const keys = UTSJSONObject.keys(params)
+	let query = ''
+	for (let i = 0; i < keys.length; i++) {
+		const key = keys[i]
+		const raw = params[key]
+		const value = raw == null ? '' : raw.toString()
+		const encKeyN = encodeURIComponent(key)
+		const encValueN = encodeURIComponent(value)
+		const encKey = encKeyN == null ? key : encKeyN!
+		const encValue = encValueN == null ? value : encValueN!
+		if (query != '') {
+			query = query + '&'
+		}
+		query = query + encKey + '=' + encValue
+	}
+	if (query == '') {
+		return path
+	}
+	return path + '?' + query
+}
+
+// 从 onLoad 的 options 取值；缺失、null、空串一律回落 fallback（不抛）。
+export function getQuery(options: OnLoadOptions, key: string, fallback: string = ''): string {
+	const v = options[key]
+	if (v == null) {
+		return fallback
+	}
+	const s = v!
+	if (s == '') {
+		return fallback
+	}
+	return s
+}

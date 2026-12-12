@@ -1,0 +1,116 @@
+<template>
+	<view class="cu-switch" :class="rootClass" :style="trackStyle" @tap="onTap">
+		<view class="cu-switch__node" :style="nodeStyle"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 　border-radius 100upx、圆点 ::after 26×26px + border-radius 100upx）→ ×2 后基线为 96×52rpx、胶囊圆角、圆点 52rpx；
+	// 　圆点位移 transform+transition（:93 与 :157-159）、圆点 box-shadow（:156）—— 本仓不实现，
+	// 　loading 态的 u-loading-icon（:19-25，属 B 批次未交付组件且 spinner 无法转，同附 D 第 3 条）同样不实现，
+	// 　轨道 1px rgba(0,0,0,0.12) 描边（:138-141）**已于 2026-10-19 补回**（就近取 $cu-border-base，见样式段注释）——
+	const props = defineProps({
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 尺寸档
+		size: { type: Number, default: 25 },
+		// 　收成空串保持零 hex；生效色由样式段按附 B 就近映射取档（$u-primary → $cu-color-blue、白 → $cu-color-white）
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 当前值
+		value: { type: Boolean, default: false },
+		// 激活值
+		activeValue: { type: Boolean, default: true },
+		// 未激活值
+		inactiveValue: { type: Boolean, default: false },
+		// 是否异步切换
+		asyncChange: { type: Boolean, default: false },
+		// 间距
+		space: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	// 两个事件都要真的发出去（本组件的选中态由使用方回灌 value，链路完整）；载荷是切换后的目标值
+	const emit = defineEmits(['change', 'input'])
+
+	const isActive = computed((): boolean => props.value == props.activeValue)
+
+	const rootClass = computed((): string => {
+		let c = 'cu-switch'
+		if (isActive.value) { c = c + ' cu-switch--on' }
+		if (props.disabled) { c = c + ' cu-switch--disabled' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const trackStyle = computed((): string => {
+		let s = 'width:' + (props.size * 2 + 2) * 2 + 'rpx;height:' + (props.size + 2) * 2 + 'rpx;'
+		if (isActive.value) {
+			if (props.activeColor != '') { s = s + 'background-color:' + props.activeColor + ';' }
+		} else {
+			if (props.inactiveColor != '') { s = s + 'background-color:' + props.inactiveColor + ';' }
+		}
+		return s
+	})
+
+	// 偏移量按 :92-93 换算：关 = W - d - size、开 = W - d - space（W = size*2+2，d = size - space）
+	const nodeStyle = computed((): string => {
+		const d = (props.size - props.space) * 2
+		const left = isActive.value ? (props.size + 2) * 2 : (2 + props.space) * 2
+		return 'width:' + d + 'rpx;height:' + d + 'rpx;margin-left:' + left + 'rpx;'
+	})
+
+	function onTap() {
+		if (props.disabled || props.loading) { return }
+		const next: boolean = isActive.value ? props.inactiveValue : props.activeValue
+		if (!props.asyncChange) { emit('input', next) }
+		emit('change', next)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-switch {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		flex-shrink: 0;
+		border-radius: $cu-radius-round;
+		background-color: $cu-bg-surface;
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-border-base;
+	}
+
+	.cu-switch--on {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-switch--disabled {
+		opacity: 0.6;
+	}
+
+	.cu-switch__node {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		border-radius: $cu-radius-round;
+		background-color: $cu-bg-surface;
+	}
+</style>

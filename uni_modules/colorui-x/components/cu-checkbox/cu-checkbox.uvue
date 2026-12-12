@@ -1,0 +1,315 @@
+<template>
+	<view class="cu-checkbox" :class="rootClass" :style="customStyle">
+		<view class="cu-checkbox__icon-wrap" :class="boxClass" :style="boxStyle" @tap.stop="onIconTap">
+			<slot name="icon">
+				<cu-icon v-if="effectiveChecked" name="cuIcon-check" :size="elIconSize"></cu-icon>
+			</slot>
+		</view>
+		<text class="cu-checkbox__text" :class="textClass" :style="textStyle" @tap.stop="onLabelTap">{{ label }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 　icon 尺寸 → 12px 见 :98；label 字号 → 15px 见 :119-121）。未检测到组时行为与本文件接线前完全一致。
+	// 　（watch 的写法与「值等门」取同批 C1 的 `Ccu-input:116-118`，本仓已有先例；watch 是否自动导入仍需真机/编译复验）。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 形状
+		shape: { type: String, default: '' },
+		// 尺寸档
+		size: { type: String, default: '' },
+		// 是否选中
+		checked: { type: Boolean, default: false },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: String, default: '' },
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 标签字号
+		labelSize: { type: String, default: '' },
+		// 标签文字颜色
+		labelColor: { type: String, default: '' },
+		// 标签是否禁用
+		labelDisabled: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// → 声明未消费，与 Ccu-tag:44-45 / Ccu-cell-group:25-26 同处理
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	// ============ 组下发通道（P1-3） ============
+	// 组（cu-checkbox-group）provide 11 个 getter/回调（键名与组侧 provide 一一对应）。
+	// 子件是组的 slot 内容 —— 探针已验证跨 slot 的 inject 解析成立（验收记录《父子通道接线-2026-10-27》）。
+	// 每个注入项都可能为 null（子件独立使用时无人 provide），UTS 不允许对可空函数直接调用，故逐个判空后再调。
+	const groupGetValue = inject('cu-checkbox-group-value') as (() => string[]) | null
+	const groupToggle = inject('cu-checkbox-group-toggle') as ((name: string, checked: boolean) => void) | null
+	const groupIsDisabled = inject('cu-checkbox-group-disabled') as (() => boolean) | null
+	const groupGetShape = inject('cu-checkbox-group-shape') as (() => string) | null
+	const groupGetActiveColor = inject('cu-checkbox-group-active-color') as (() => string) | null
+	const groupGetInactiveColor = inject('cu-checkbox-group-inactive-color') as (() => string) | null
+	const groupGetSize = inject('cu-checkbox-group-size') as (() => string) | null
+	const groupGetIconSize = inject('cu-checkbox-group-icon-size') as (() => string) | null
+	const groupGetLabelSize = inject('cu-checkbox-group-label-size') as (() => string) | null
+	const groupGetLabelColor = inject('cu-checkbox-group-label-color') as (() => string) | null
+	const groupIsLabelDisabled = inject('cu-checkbox-group-label-disabled') as (() => boolean) | null
+
+	// 「受组管理」= 有组注入且自身 name 非空（name 是组 value 数组里的比对键）；
+	// name 为空的子件在组内退回独立模式：用自身 checked 状态与 change 事件，不参与组集合
+	function inGroup(): boolean {
+		return groupGetValue != null && props.name != ''
+	}
+
+	function readGroupChecked(): boolean {
+		if (groupGetValue == null) { return false }
+		const fn: (() => string[]) = groupGetValue as (() => string[])
+		const arr: string[] = fn()
+		for (let i: number = 0; i < arr.length; i++) {
+			if (arr[i] == props.name) { return true }
+		}
+		return false
+	}
+
+	function readGroupShape(): string {
+		if (groupGetShape == null) { return '' }
+		const fn: (() => string) = groupGetShape as (() => string)
+		return fn()
+	}
+
+	function readGroupActiveColor(): string {
+		if (groupGetActiveColor == null) { return '' }
+		const fn: (() => string) = groupGetActiveColor as (() => string)
+		return fn()
+	}
+
+	function readGroupInactiveColor(): string {
+		if (groupGetInactiveColor == null) { return '' }
+		const fn: (() => string) = groupGetInactiveColor as (() => string)
+		return fn()
+	}
+
+	function readGroupSize(): string {
+		if (groupGetSize == null) { return '' }
+		const fn: (() => string) = groupGetSize as (() => string)
+		return fn()
+	}
+
+	function readGroupIconSize(): string {
+		if (groupGetIconSize == null) { return '' }
+		const fn: (() => string) = groupGetIconSize as (() => string)
+		return fn()
+	}
+
+	function readGroupLabelSize(): string {
+		if (groupGetLabelSize == null) { return '' }
+		const fn: (() => string) = groupGetLabelSize as (() => string)
+		return fn()
+	}
+
+	function readGroupLabelColor(): string {
+		if (groupGetLabelColor == null) { return '' }
+		const fn: (() => string) = groupGetLabelColor as (() => string)
+		return fn()
+	}
+
+	function readGroupDisabled(): boolean {
+		if (groupIsDisabled == null) { return false }
+		const fn: (() => boolean) = groupIsDisabled as (() => boolean)
+		return fn()
+	}
+
+	function readGroupLabelDisabled(): boolean {
+		if (groupIsLabelDisabled == null) { return false }
+		const fn: (() => boolean) = groupIsLabelDisabled as (() => boolean)
+		return fn()
+	}
+
+	// 组的 value 是 ref<string[]>，getter 内读它会建立响应依赖 → 组回写后本 computed 重算（探针已验）
+	const groupChecked = computed((): boolean => readGroupChecked())
+
+	// 本仓独立使用时只取 checked prop，接入组时由组的 value 数组决定
+	const isChecked = ref(props.checked)
+
+	// 写法与门（两值不等才写）取同仓 Ccu-input:116-118 的既有先例。点击自翻后使用方把同一值回灌 → 两值相等，不再触发
+	watch((): boolean => props.checked, (n: boolean) => {
+		if (n != isChecked.value) { isChecked.value = n }
+	})
+
+	const DEFAULT_BOX_SIZE = '42rpx'
+
+	const DEFAULT_ICON_SIZE = '24rpx'
+
+	// ============ 有效值：独立使用取 props/内部态，接入组时取组值（组值非空才覆盖子件兜底，子件显式 prop 始终最优先） ============
+	const effectiveChecked = computed((): boolean => {
+		if (inGroup()) { return groupChecked.value }
+		return isChecked.value
+	})
+
+	const effectiveDisabled = computed((): boolean => {
+		if (props.disabled) { return true }
+		return readGroupDisabled()
+	})
+
+	const effectiveLabelDisabled = computed((): boolean => {
+		if (props.labelDisabled) { return true }
+		return readGroupLabelDisabled()
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-checkbox'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// → 本仓顺序为「子件显式 shape > 组 shape > 子件兜底 circle」
+	const elShape = computed((): string => {
+		if (props.shape != '') { return props.shape }
+		const g: string = readGroupShape()
+		if (g != '') { return g }
+		return 'circle'
+	})
+
+	const boxClass = computed((): string => {
+		let c = 'cu-checkbox__icon-wrap'
+		c = c + ' cu-checkbox__icon-wrap--' + elShape.value
+		if (effectiveChecked.value) { c = c + ' cu-checkbox__icon-wrap--checked' }
+		if (effectiveDisabled.value) { c = c + ' cu-checkbox__icon-wrap--disabled' }
+		return c
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-checkbox__text'
+		if (effectiveDisabled.value) { c = c + ' cu-checkbox__text--disabled' }
+		return c
+	})
+
+	const elIconSize = computed((): string => {
+		if (props.iconSize != '') { return props.iconSize }
+		const g: string = readGroupIconSize()
+		if (g != '') { return g }
+		return DEFAULT_ICON_SIZE
+	})
+
+	// 盒子边长：子件显式 size > 组 size（Number → rpx 串）> 兜底 42rpx
+	const elBoxSize = computed((): string => {
+		if (props.size != '') { return props.size }
+		const g: string = readGroupSize()
+		if (g != '') { return g }
+		return DEFAULT_BOX_SIZE
+	})
+
+	const boxStyle = computed((): string => {
+		let s = 'width:' + elBoxSize.value + ';height:' + elBoxSize.value + ';'
+		if (effectiveChecked.value) {
+			const active: string = props.activeColor != '' ? props.activeColor : readGroupActiveColor()
+			if (active != '') { s = s + 'background-color:' + active + ';border-color:' + active + ';' }
+		} else {
+			const inactive: string = props.inactiveColor != '' ? props.inactiveColor : readGroupInactiveColor()
+			if (inactive != '') { s = s + 'border-color:' + inactive + ';' }
+		}
+		return s
+	})
+
+	const textStyle = computed((): string => {
+		let s = ''
+		const size: string = props.labelSize != '' ? props.labelSize : readGroupLabelSize()
+		if (size != '') { s = s + 'font-size:' + size + ';' }
+		const color: string = props.labelColor != '' ? props.labelColor : readGroupLabelColor()
+		if (color != '') { s = s + 'color:' + color + ';' }
+		return s
+	})
+
+	// 接入组时「通知父件」走注入的 toggleChild（组负责去重与清其他项），独立使用时只自翻 + emit
+	// 定义位置必须在两个 tap 之前：uts→Kotlin 的局部函数必须先声明后调用（实测编译报 找不到名称）
+	function toggle() {
+		if (inGroup()) {
+			if (props.name == '' || groupToggle == null) { return }
+			const next: boolean = !effectiveChecked.value
+			const fn: ((name: string, checked: boolean) => void) = groupToggle as ((name: string, checked: boolean) => void)
+			fn(props.name, next)
+			emit('change', next)
+			return
+		}
+		isChecked.value = !isChecked.value
+		emit('change', isChecked.value)
+	}
+
+	function onIconTap() {
+		if (effectiveDisabled.value) { return }
+		toggle()
+	}
+
+	function onLabelTap() {
+		if (effectiveDisabled.value || effectiveLabelDisabled.value) { return }
+		toggle()
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 1;
+	}
+
+	.cu-checkbox__icon-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		margin-right: $cu-space-xs;
+		border-style: solid;
+		border-width: 1px;
+		background-color: $cu-bg-surface;
+		border-color: $cu-border-dark;
+	}
+
+	.cu-checkbox__icon-wrap--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-checkbox__icon-wrap--square {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-checkbox__icon-wrap--checked {
+		background-color: $cu-color-blue;
+		border-color: $cu-color-blue;
+	}
+
+	.cu-checkbox__icon-wrap--disabled {
+		background-color: $cu-bg-page;
+		border-color: $cu-border-dark;
+	}
+
+	.cu-checkbox__text {
+		flex-shrink: 1;
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-checkbox__text--disabled {
+		color: $cu-border-dark;
+	}
+</style>

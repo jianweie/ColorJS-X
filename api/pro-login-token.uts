@@ -1,0 +1,7 @@
+import { AuthTokens } from '../types/auth.uts'
+import { proPasswordAuth } from '../config/pro.uts'
+import { readPasswordTokens } from '../services/password-auth.uts'
+
+export function readProToken(data: UTSJSONObject): AuthTokens | null {
+	return readPasswordTokens(data, proPasswordAuth)
+}

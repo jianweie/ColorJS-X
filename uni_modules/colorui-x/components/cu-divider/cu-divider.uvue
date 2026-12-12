@@ -1,0 +1,120 @@
+<template>
+	<view class="cu-divider" :class="rootClass" :style="[customStyle]" @tap="onClick">
+		<view class="cu-divider__line" :class="leftLineClass">
+			<cu-line :color="lineColor" :hairline="hairline" :dashed="dashed"></cu-line>
+		</view>
+		<text v-if="dot" class="cu-divider__dot">●</text>
+		<text v-else-if="text != ''" class="cu-divider__text" :style="textStyle">{{ text }}</text>
+		<view class="cu-divider__line" :class="rightLineClass">
+			<cu-line :color="lineColor" :hairline="hairline" :dashed="dashed"></cu-line>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// cu-line 的 customStyle 属对象型 prop，模板侧传对象字面量在本仓零实测 → 改为父侧类分配，几何结果等价（额外节点 = 是）。
+	import CuLine from '../cu-line/cu-line.uvue'
+
+	const props = defineProps({
+		// 是否虚线
+		dashed: { type: Boolean, default: false },
+		// 透传给两侧 cu-line，在 cu-line 侧同样是声明未消费（0.5px 无档，见 cu-line 文件头）
+		// 是否细边框
+		hairline: { type: Boolean, default: true },
+		// 是否显示角标圆点
+		dot: { type: Boolean, default: false },
+		// 文字位置
+		textPosition: { type: String, default: 'center' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 文字字号
+		textSize: { type: Number, default: 14 },
+		// 文字颜色
+		textColor: { type: String, default: '#909399' },
+		// 线条颜色
+		lineColor: { type: String, default: '#dcdfe6' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-divider'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// textPosition = left 时左线定宽 80rpx、其余全 flex；= right 时右线定宽；center 两者皆 flex
+	const leftLineClass = computed((): string => {
+		if (props.textPosition == 'left') { return 'cu-divider__line--fixed' }
+		return 'cu-divider__line--flex'
+	})
+
+	const rightLineClass = computed((): string => {
+		if (props.textPosition == 'right') { return 'cu-divider__line--fixed' }
+		return 'cu-divider__line--flex'
+	})
+
+	// 空串保护照 Ccu-tag:88 同法：textColor 为空时不拼出 `color:;` 这类非法声明
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.textSize * 2).toString() + 'rpx;'
+		if (props.textColor != '') { s = s + 'color:' + props.textColor + ';' }
+		return s
+	})
+
+	function onClick() {
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-divider {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-top: $cu-space-base;
+		margin-bottom: $cu-space-base;
+		flex-shrink: 0;
+	}
+
+	/* ============ 线条容器：只做宽度分配，线本体由 cu-line 自绘 ============ */
+	.cu-divider__line {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	/* flex: 1 由编译器展平成 grow1/shrink1/basis0（真机实测-调试台.md 第 8 节第 1 条附带发现） */
+	.cu-divider__line--flex {
+		flex: 1;
+	}
+
+	.cu-divider__line--fixed {
+		width: 80rpx;
+		flex-shrink: 0;
+	}
+
+	.cu-divider__text {
+		margin-left: $cu-space-base;
+		margin-right: $cu-space-base;
+		flex-shrink: 0;
+	}
+
+	.cu-divider__dot {
+		font-size: $cu-font-size-sm;
+		margin-left: $cu-space-sm;
+		margin-right: $cu-space-sm;
+		color: $cu-border-dark;
+		flex-shrink: 0;
+	}
+</style>

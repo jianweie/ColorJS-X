@@ -1,0 +1,297 @@
+#name	src	theme	family	轮廓	d字节	flags	note
+cuIcon-back	left	outline	方向箭头	1	193		返回
+cuIcon-right	right	outline	方向箭头	1	193		向右
+cuIcon-down	down	outline	方向箭头	1	185		向下
+cuIcon-top	to-top	outline	方向箭头	3	537		置顶
+cuIcon-pulldown	double-down	outline	方向箭头	2	370		下拉
+cuIcon-pullup	double-up	outline	方向箭头	2	370		上拉
+cuIcon-pullleft	double-left	outline	方向箭头	2	370		左滑
+cuIcon-pullright	double-right	outline	方向箭头	2	370		右滑
+cuIcon-fold	click-to-fold	outline	方向箭头	4	712		收起
+cuIcon-unfold	menu-unfold	outline	方向箭头	4	662		展开
+cuIcon-refresh	refresh	outline	方向箭头	4	908		刷新
+cuIcon-refresharrow	cycle-arrow	outline	方向箭头	3	1129		循环箭头
+cuIcon-move	move-in-one	outline	方向箭头	3	637		移动
+cuIcon-full	full-screen-one	outline	方向箭头	8	1462		全屏
+cuIcon-rounddown	arrow-circle-down	outline	方向箭头	4	620		圆内下箭头
+cuIcon-back_android	back	outline	方向箭头	2	395		安卓返回
+cuIcon-triangledownfill	triangle	filled	方向箭头	1	152		实心下三角
+cuIcon-triangleupfill	triangle	filled	方向箭头	1	152		实心上三角
+cuIcon-check	correct	outline	状态符号	2	152		对勾
+cuIcon-close	close	outline	状态符号	2	362		叉
+cuIcon-add	add	outline	状态符号	4	712		方框加号
+cuIcon-roundadd	add-one	outline	状态符号	4	606		圆内加号
+cuIcon-warn	caution	outline	状态符号	4	425		警告
+cuIcon-warnfill	caution	filled	状态符号	3	380		警告实心
+cuIcon-question	help	outline	状态符号	4	1074		问号
+cuIcon-questionfill	help	filled	状态符号	3	809		问号实心
+cuIcon-info	info	outline	状态符号	5	1059		信息
+cuIcon-infofill	info	filled	状态符号	3	1863	孔叠孔2块 孔出墨17点 网格重描3块	信息实心
+cuIcon-more	more	outline	状态符号	3	363		省略号横三点
+cuIcon-moreandroid	more-one	outline	状态符号	3	381		省略号竖三点
+cuIcon-search	search	outline	状态符号	4	732		搜索
+cuIcon-loading	loading-one	outline	状态符号	12	2012		加载
+cuIcon-delete	delete	outline	状态符号	7	697		垃圾桶
+cuIcon-deletefill	delete	filled	状态符号	5	589		垃圾桶实心
+cuIcon-backdelete	delete-two	outline	状态符号	4	475		退格删
+cuIcon-roundcheck	check-one	outline	圆内符号	3	753		圆内对勾
+cuIcon-roundcheckfill	check-one	filled	圆内符号	2	488		圆内对勾实心
+cuIcon-roundclose	close-one	outline	圆内符号	4	594		圆内叉
+cuIcon-roundclosefill	close-one	filled	圆内符号	3	473		圆内叉实心
+cuIcon-roundright	right-c	outline	圆内符号	3	453		圆内右箭头
+cuIcon-roundrightfill	right-c	filled	圆内符号	2	332		圆内右箭头实心
+cuIcon-circle	round	outline	圆内符号	2	268		空心圆
+cuIcon-circlefill	round	filled	圆内符号	1	147		实心圆
+cuIcon-squarecheck	checkbox	outline	方框符号	4	580	孔叠孔2块 网格重描4块	方框多选框（IconPark checkbox 是框内小方块，非对勾）
+cuIcon-squarecheckfill	checkbox	filled	方框符号	2	248		方框多选框实心（同上，非对勾）
+cuIcon-square	square	outline	方框符号	2	374		空方框
+cuIcon-cart	shopping-cart	outline	电商交易	10	1267		购物车
+cuIcon-cartfill	shopping-cart	filled	电商交易	4	1428	孔叠孔3块 网格重描4块	购物车实心
+cuIcon-shop	shop	outline	电商交易	6	1028		店铺
+cuIcon-shopfill	shop	filled	电商交易	4	728		店铺实心
+cuIcon-ticket	ticket	outline	电商交易	5	931		票券
+cuIcon-order	order	outline	电商交易	5	805		订单
+cuIcon-pay	wallet	outline	电商交易	4	1308	孔叠孔2块 网格重描4块	支付
+cuIcon-redpacket	red-envelope	outline	电商交易	7	1009		红包
+cuIcon-refund	shopping-cart-del	outline	电商交易	9	1106		退款（就近）
+cuIcon-deliver	express-delivery	outline	电商交易	7	1359		配送
+cuIcon-vip	vip	outline	电商交易	3	279		会员
+cuIcon-weixin	wechat	filled	品牌标识	10	2138		微信
+cuIcon-weibo	weibo	filled	品牌标识	4	1013		微博
+cuIcon-github	github	filled	品牌标识	3	1184		GitHub
+cuIcon-taoxiaopu	taobao	filled	品牌标识	5	2304		淘宝
+cuIcon-apps	application-menu	outline	品牌标识	9	1305		应用宫格
+cuIcon-cascades	layers	outline	难名就近	5	680		多层
+cuIcon-footprint	foot	outline	难名就近	1	747		足迹
+cuIcon-favor	star	outline	难名就近	2	255		收藏星
+cuIcon-favorfill	star	filled	难名就近	1	124		收藏星实心
+cuIcon-discover	radar	outline	难名就近	9	3753	孔叠孔2块 网格重描9块	发现雷达
+cuIcon-discoverfill	radar	filled	难名就近	9	3753	孔叠孔2块 网格重描9块	发现雷达实心
+cuIcon-explore	compass-one	outline	难名就近	5	4097	孔叠孔2块 网格重描5块	探索罗盘
+cuIcon-explorefill	compass-one	filled	难名就近	6	3294	孔出墨2点 孔出墨1点 网格重描6块	探索罗盘实心
+cuIcon-send	send	outline	难名就近	3	300		发送
+cuIcon-appreciate	thumbs-up	outline	状态符号	4	702		点赞
+cuIcon-edit	edit	outline	图文编辑	3	303		编辑
+cuIcon-emoji	message-emoji	outline	通讯社交	5	761		表情
+cuIcon-locationfill	local	filled	位置出行	3	685		定位实心
+cuIcon-location	local	outline	位置出行	5	3653	孔叠孔2块 网格重描5块	定位
+cuIcon-phone	phone-one	outline	设备工具	15	1879	孔叠孔3块 网格重描15块	电话
+cuIcon-taxi	taxi	outline	位置出行	7	1689		出租车
+cuIcon-timefill	time	filled	时间提醒	2	342		时间实心
+cuIcon-time	time	outline	时间提醒	3	463		时间
+cuIcon-camerafill	camera	filled	拍摄图像	3	405		相机实心
+cuIcon-camera	camera	outline	拍摄图像	5	1733	孔叠孔2块 网格重描5块	相机
+cuIcon-commentfill	comment	filled	通讯社交	4	580		评论实心
+cuIcon-comment	comment	outline	通讯社交	5	663		评论
+cuIcon-likefill	like	filled	状态符号	1	197		喜欢实心
+cuIcon-like	like	outline	状态符号	2	404		喜欢
+cuIcon-notificationfill	bell-ring	filled	时间提醒	8	1122		通知铃实心
+cuIcon-notification	bell-ring	outline	时间提醒	6	3522	孔叠孔2块 网格重描6块	通知铃
+cuIcon-samefill	copy	filled	状态符号	2	616		相同（就近：叠块）
+cuIcon-same	copy	outline	状态符号	3	803		相同（就近：叠块）
+cuIcon-evaluate	star	outline	状态符号	2	255		评价（就近：星，与 favor 同形）
+cuIcon-list	list	outline	图文编辑	6	1084		列表
+cuIcon-scan	scan	outline	拍摄图像	14	950		扫码
+cuIcon-settings	setting	outline	设备工具	4	2980	孔叠孔2块 网格重描4块	设置
+cuIcon-form	form	outline	图文编辑	9	1465	剔除零面积6块	表格
+cuIcon-pic	picture	outline	拍摄图像	5	3173	孔叠孔3块 网格重描5块	图片
+cuIcon-filter	filter	outline	图文编辑	2	168		筛选
+cuIcon-qrcode	two-dimensional-code	outline	杂项符号	8	654		二维码
+cuIcon-remind	remind	outline	时间提醒	5	777		提醒
+cuIcon-profile	id-card	outline	人物社交	7	917	孔叠孔2块 网格重描7块	资料卡
+cuIcon-home	home	outline	杂项符号	3	1251	孔叠孔2块 网格重描3块	首页
+cuIcon-homefill	home	filled	杂项符号	2	890	孔出墨2点 网格重描2块	首页实心
+cuIcon-message	message-one	outline	通讯社交	5	685		消息
+cuIcon-addressbook	address-book	outline	人物社交	7	1283		通讯录
+cuIcon-link	link	outline	图文编辑	1	651		链接
+cuIcon-lock	key	outline	设备工具	5	687		锁（就近：钥匙）
+cuIcon-unlock	unlock	outline	设备工具	4	839		解锁
+cuIcon-activity	activity-source	outline	杂项符号	6	336		活动
+cuIcon-friendaddfill	add	filled	人物社交	3	525		加好友实心（就近：方框加号）
+cuIcon-friendadd	add-four	outline	人物社交	6	1382		加好友（就近：加号）
+cuIcon-friendfamous	crown	outline	人物社交	4	2091	孔叠孔2块 网格重描4块	名人（就近：皇冠）
+cuIcon-friend	people	outline	人物社交	4	816		好友
+cuIcon-goods	commodity	outline	电商交易	3	669		商品
+cuIcon-selection	selected	outline	方框符号	12	1080		选中
+cuIcon-present	gift	outline	电商交易	7	733		礼物
+cuIcon-round	round	outline	圆内符号	2	268		圆圈（与 circle 同形）
+cuIcon-roundaddfill	add-one	filled	圆内符号	3	485		圆内加号实心
+cuIcon-notificationforbidfill	close-remind	filled	时间提醒	6	1038		禁止通知实心
+cuIcon-game	game	outline	杂项符号	6	946		游戏
+cuIcon-selectionfill	selected	filled	方框符号	8	876		选中实心
+cuIcon-similar	copy-one	outline	状态符号	6	818		相似（就近：叠块）
+cuIcon-appreciatefill	thumbs-up	filled	状态符号	3	581		点赞实心
+cuIcon-forwardfill	share	filled	通讯社交	3	801		转发实心（就近：分享）
+cuIcon-forward	share-sys	outline	通讯社交	3	1225		转发（就近：分享）
+cuIcon-rechargefill	wallet	filled	电商交易	3	1163	孔出墨2点 网格重描3块	充值实心（就近：钱包）
+cuIcon-recharge	wallet	outline	电商交易	4	1308	孔叠孔2块 网格重描4块	充值（就近：钱包）
+cuIcon-vipcard	bank-card	outline	电商交易	6	874		会员卡
+cuIcon-voice	voice	outline	媒体播放	4	786		录音
+cuIcon-voicefill	voice	filled	媒体播放	3	605		录音实心
+cuIcon-friendfavor	weixin-favorites	outline	人物社交	6	1098		好友收藏（就近：收藏）
+cuIcon-wifi	wifi	outline	设备工具	4	874		无线网络
+cuIcon-share	share	outline	通讯社交	3	801		分享
+cuIcon-wefill	wechat	filled	品牌标识	10	2138		微信实心
+cuIcon-we	wechat	outline	品牌标识	10	2138		微信
+cuIcon-lightauto	brightness	outline	设备工具	11	1796		自动亮度
+cuIcon-lightforbid	forbid	outline	设备工具	3	433		禁灯（就近：禁止符）
+cuIcon-lightfill	lamp	filled	设备工具	6	712		灯实心
+cuIcon-camerarotate	invert-camera	outline	拍摄图像	8	1129		翻转镜头
+cuIcon-light	lamp	outline	设备工具	8	954		灯
+cuIcon-barcode	bar-code	outline	杂项符号	13	2185		条形码
+cuIcon-flashlightclose	flashlight	outline	设备工具	6	1238		手电筒（关，就近同形）
+cuIcon-flashlightopen	flashlight	filled	设备工具	5	1025		手电筒（开）
+cuIcon-searchlist	list-view	outline	图文编辑	7	1191		搜索列表（就近：列表视图）
+cuIcon-service	headset	outline	通讯社交	7	1065		客服
+cuIcon-sort	sort	outline	图文编辑	4	172		排序
+cuIcon-mobile	phone	outline	设备工具	4	720		手机
+cuIcon-mobilefill	phone	filled	设备工具	3	599		手机实心
+cuIcon-copy	copy-one	outline	图文编辑	6	818		复制
+cuIcon-countdownfill	stopwatch	filled	时间提醒	4	652		倒计时实心
+cuIcon-countdown	stopwatch	outline	时间提醒	5	773		倒计时
+cuIcon-noticefill	announcement	filled	时间提醒	4	562		公告实心
+cuIcon-notice	announcement	outline	时间提醒	6	774		公告
+cuIcon-upstagefill	performance	filled	杂项符号	4	896		演出实心（就近：舞台）
+cuIcon-upstage	performance	outline	杂项符号	6	1188		演出（就近：舞台）
+cuIcon-babyfill	baby	filled	人物社交	4	2127	孔叠孔2块 白块在墨外,弃33点 网格重描4块	婴儿实心
+cuIcon-baby	baby	outline	人物社交	7	3710	孔叠孔3块 网格重描7块	婴儿
+cuIcon-brandfill	medal-one	filled	品牌标识	6	956		品牌实心（就近：徽章）
+cuIcon-brand	medal-one	outline	品牌标识	4	4720	孔叠孔2块 网格重描4块	品牌（就近：徽章）
+cuIcon-choicenessfill	gold-medal	filled	杂项符号	2	1736	孔叠孔3块 孔出墨9点 孔出墨1点 孔出墨8点 网格重描2块	精选实心（就近：金牌）
+cuIcon-choiceness	gold-medal	outline	杂项符号	9	1408		精选（就近：金牌）
+cuIcon-clothesfill	clothes-hoodie	filled	杂项符号	7	1533		服装实心
+cuIcon-clothes	clothes-hoodie	outline	杂项符号	8	1692		服装
+cuIcon-creativefill	creative	filled	图文编辑	2	902	孔叠孔2块 孔出墨2点 网格重描2块	创意实心
+cuIcon-creative	creative	outline	图文编辑	4	1168	孔叠孔2块 网格重描4块	创意
+cuIcon-female	female	outline	人物社交	4	736		女性
+cuIcon-keyboard	keyboard	outline	设备工具	9	1303		键盘
+cuIcon-male	male	outline	人物社交	4	754		男性
+cuIcon-newfill	lightning	filled	杂项符号	1	93		新实心（就近：闪电）
+cuIcon-new	lightning	outline	杂项符号	2	182		新（就近：闪电）
+cuIcon-rankfill	ranking-list	filled	杂项符号	4	656		排行实心
+cuIcon-rank	ranking-list	outline	杂项符号	5	835		排行
+cuIcon-bad	thumbs-down	outline	状态符号	4	692		踩
+cuIcon-cameraadd	camera-two	outline	拍摄图像	5	3065	孔叠孔2块 网格重描5块	加相机（就近：另一相机）
+cuIcon-focus	focus	outline	拍摄图像	7	1505		对焦
+cuIcon-friendfill	people	filled	人物社交	2	404		好友实心
+cuIcon-cameraaddfill	camera-two	filled	拍摄图像	6	982		加相机实心
+cuIcon-paintfill	platte	filled	图文编辑	4	614		调色实心
+cuIcon-paint	platte	outline	图文编辑	8	3560	孔叠孔4块 网格重描8块	调色（就近：调色盘）
+cuIcon-picfill	picture	filled	拍摄图像	4	2944	孔叠孔2块 网格重描4块	图片实心
+cuIcon-colorlens	lens-alignment	outline	拍摄图像	22	4334		色彩镜（就近：镜头对准）
+cuIcon-markfill	mark	filled	图文编辑	3	493		标记实心
+cuIcon-mark	mark	outline	图文编辑	4	658		标记
+cuIcon-presentfill	gift	filled	电商交易	2	410	孔出墨1点 网格重描2块	礼物实心
+cuIcon-repeal	undo	outline	图文编辑	2	676		撤销
+cuIcon-album	picture-album	outline	拍摄图像	7	1543		相册
+cuIcon-peoplefill	user	filled	人物社交	2	426		用户实心
+cuIcon-people	user	outline	人物社交	3	547		用户
+cuIcon-servicefill	headset	filled	通讯社交	5	835		客服实心
+cuIcon-repair	tool	outline	设备工具	2	559		维修（就近：工具）
+cuIcon-file	file-doc	outline	图文编辑	11	2795	孔叠孔2块 网格重描11块	文档
+cuIcon-repairfill	tool	filled	设备工具	1	276		维修实心
+cuIcon-attentionfill	concern	filled	人物社交	5	1441		关注实心
+cuIcon-attention	concern	outline	人物社交	6	1728		关注
+cuIcon-commandfill	command	filled	设备工具	6	728		命令实心
+cuIcon-command	command	outline	设备工具	10	1240		命令键
+cuIcon-communityfill	communication	filled	通讯社交	6	814		社区实心（就近：沟通）
+cuIcon-community	communication	outline	通讯社交	7	905		社区（就近：沟通）
+cuIcon-read	book	outline	图文编辑	2	552	孔出墨8点 网格重描2块	阅读（就近：书籍）
+cuIcon-calendar	calendar	outline	时间提醒	10	1426		日历
+cuIcon-cut	scissors	outline	图文编辑	5	3661	孔叠孔3块 网格重描5块	剪切（就近：剪刀）
+cuIcon-magic	magic-wand	outline	图文编辑	12	2392		魔法棒
+cuIcon-backwardfill	back	filled	媒体播放	1	196		快退实心（就近：上一步）
+cuIcon-playfill	play	filled	媒体播放	2	204		播放实心
+cuIcon-stop	pause	outline	媒体播放	2	316		停止（就近：暂停）
+cuIcon-tagfill	tag	filled	杂项符号	2	294		标签实心
+cuIcon-tag	tag	outline	杂项符号	3	419		标签
+cuIcon-group	group	outline	人物社交	14	1278		群组（就近：成组）
+cuIcon-all	all-application	outline	杂项符号	8	1500		全部
+cuIcon-hotfill	fire	filled	杂项符号	1	387		热门实心（就近：火）
+cuIcon-hot	fire	outline	杂项符号	2	776		热门（就近：火）
+cuIcon-post	topic	outline	图文编辑	6	1284		投稿（就近：话题）
+cuIcon-radiobox	radio-two	outline	方框符号	4	3256	孔叠孔2块 网格重描4块	单选
+cuIcon-upload	upload	outline	图文编辑	3	579		上传
+cuIcon-writefill	writing-fluently	filled	图文编辑	2	523		撰写实心
+cuIcon-write	writing-fluently	outline	图文编辑	3	592		撰写
+cuIcon-radioboxfill	radio-two	filled	方框符号	2	294		单选实心
+cuIcon-punch	calendar-dot	outline	时间提醒	14	2266		打卡（就近：日历点）
+cuIcon-shake	shake	outline	设备工具	5	833		摇一摇（就近：震动）
+cuIcon-safe	shield	outline	杂项符号	2	261		安全
+cuIcon-activityfill	activity-source	filled	杂项符号	3	153		活动实心
+cuIcon-crownfill	crown	filled	杂项符号	2	223		皇冠实心
+cuIcon-crown	crown	outline	杂项符号	4	2091	孔叠孔2块 网格重描4块	皇冠
+cuIcon-goodsfill	commodity	filled	电商交易	2	464		商品实心
+cuIcon-messagefill	message-one	filled	通讯社交	4	600		消息实心
+cuIcon-profilefill	id-card	filled	人物社交	5	721		资料卡实心
+cuIcon-sound	sound	outline	媒体播放	10	2240	孔叠孔3块 网格重描10块	音响
+cuIcon-sponsorfill	love-and-help	filled	杂项符号	3	529		赞助实心（就近：爱心助力）
+cuIcon-sponsor	love-and-help	outline	杂项符号	4	714		赞助（就近：爱心助力）
+cuIcon-upblock	people-unknown	outline	人物社交	8	1460	剔除零面积4块	屏蔽（就近：人员屏蔽）
+cuIcon-weblock	people-unknown	filled	人物社交	6	1056	剔除零面积4块	微信屏蔽（就近：人员屏蔽实心）
+cuIcon-weunblock	people	outline	人物社交	4	816		解除屏蔽（就近：好友）
+cuIcon-my	me	outline	人物社交	5	3437	孔叠孔2块 网格重描5块	我的
+cuIcon-myfill	me	filled	人物社交	4	718		我的实心
+cuIcon-emojifill	message-emoji	filled	通讯社交	4	680		表情实心
+cuIcon-emojiflashfill	astonished-face	filled	通讯社交	4	638		闪电表情（就近：惊讶脸）
+cuIcon-flashbuyfill	alarm-clock	filled	电商交易	4	683		抢购（就近：闹钟）
+cuIcon-text	text	outline	图文编辑	5	893		文字
+cuIcon-goodsfavor	collection-files	outline	电商交易	4	1934	孔叠孔2块 网格重描4块	商品收藏（就近：收藏文件）
+cuIcon-musicfill	music	filled	媒体播放	4	675		音乐实心
+cuIcon-musicforbidfill	volume-mute	filled	媒体播放	3	541	白块在墨外,弃5点	音乐禁止（就近：静音）
+cuIcon-card	credit	outline	电商交易	5	939		信用卡
+cuIcon-roundleftfill-copy	left-c	filled	圆内符号	2	332		圆内左箭头实心（复制名）
+cuIcon-font	font-size	outline	图文编辑	3	549		字号（就近：字体）
+cuIcon-title	h1	outline	图文编辑	4	678		一级标题
+cuIcon-recordfill	record	filled	媒体播放	5	1085	孔叠孔3块 孔出墨24点 孔出墨8点 网格重描5块	唱片实心
+cuIcon-record	record	outline	媒体播放	6	1156	孔叠孔2块 网格重描6块	唱片
+cuIcon-cardboardfill	box	filled	电商交易	3	611		纸箱实心
+cuIcon-cardboard	box	outline	电商交易	4	816		纸箱
+cuIcon-formfill	form	filled	图文编辑	3	533	孔叠孔3块 孔出墨17点 网格重描3块	表格实心
+cuIcon-coin	bitcoin	outline	电商交易	14	2464		硬币（就近：比特币）
+cuIcon-cardboardforbid	forbid	filled	电商交易	2	312		纸箱禁止（就近：禁止符）
+cuIcon-attentionforbid	people-delete	outline	人物社交	5	1063		禁止关注（就近：删除用户）
+cuIcon-attentionforbidfill	people-delete	filled	人物社交	4	920		禁止关注实心
+cuIcon-attentionfavorfill	folder-focus	filled	人物社交	2	338		关注收藏实心（就近：收藏文件夹）
+cuIcon-attentionfavor	folder-focus	outline	人物社交	4	1594	孔叠孔2块 网格重描4块	关注收藏（就近：收藏文件夹）
+cuIcon-titles	title-level	outline	图文编辑	5	1007		标题级别
+cuIcon-icloading	loading	outline	状态符号	2	678		加载
+cuIcon-mail	mail	outline	通讯社交	5	737		邮件
+cuIcon-peoplelist	list-one	outline	人物社交	12	1212		人员列表（就近：列表）
+cuIcon-goodsnewfill	topic	filled	电商交易	5	995		新品实心（就近：话题标）
+cuIcon-goodsnew	add-item	outline	电商交易	21	3315		新品（就近：添加条目）
+cuIcon-medalfill	gold-medal-two	filled	杂项符号	4	1614	孔叠孔3块 孔出墨8点 孔出墨15点 孔出墨9点 网格重描4块	奖牌实心
+cuIcon-medal	gold-medal-two	outline	杂项符号	20	3892		奖牌
+cuIcon-newsfill	newspaper-folding	filled	通讯社交	8	1164		报纸实心
+cuIcon-newshotfill	volume-notice	filled	通讯社交	3	923		热点新闻实心（就近：喇叭）
+cuIcon-newshot	volume-notice	outline	通讯社交	4	1116		热点新闻（就近：喇叭）
+cuIcon-news	newspaper-folding	outline	通讯社交	10	1344		报纸
+cuIcon-videofill	video	filled	媒体播放	4	894	孔叠孔3块 孔出墨15点 孔出墨16点 网格重描4块	视频实心
+cuIcon-video	video	outline	媒体播放	10	1120	孔叠孔2块 网格重描10块	视频
+cuIcon-exit	logout	outline	杂项符号	3	579		退出
+cuIcon-skinfill	theme	filled	杂项符号	1	191		主题实心（就近：皮肤）
+cuIcon-skin	theme	outline	杂项符号	2	382		皮肤（就近：主题）
+cuIcon-moneybagfill	financing-one	filled	电商交易	3	2475	孔叠孔3块 网格重描3块	钱袋实心（就近：理财）
+cuIcon-usefullfill	good-two	filled	状态符号	2	584		有用实心（就近：赞）
+cuIcon-usefull	good-two	outline	状态符号	4	1208		有用（就近：赞）
+cuIcon-moneybag	financing-one	outline	电商交易	8	1409		钱袋（就近：理财）
+cuIcon-redpacket_fill	red-envelope	filled	电商交易	6	948		红包实心
+cuIcon-subscription	rss	outline	通讯社交	4	604		订阅
+cuIcon-loading1	loading-one	outline	状态符号	12	2012		加载一
+cuIcon-global	globe	outline	杂项符号	5	937		全球
+cuIcon-settingsfill	setting	filled	设备工具	2	720		设置实心
+cuIcon-expressman	truck	outline	电商交易	6	1062		快递员（就近：货车）
+cuIcon-evaluate_fill	star	filled	状态符号	1	124		评价实心（就近：星，与 favorfill 同形）
+cuIcon-group_fill	group	filled	人物社交	9	985		群组实心
+cuIcon-play_forward_fill	double-right	filled	媒体播放	2	370		快进（就近：双右）
+cuIcon-deliver_fill	express-delivery	filled	电商交易	6	1154		配送实心
+cuIcon-notice_forbid_fill	close-remind	filled	时间提醒	6	1038		禁止通知实心（同形复用）
+cuIcon-fork	fork	outline	杂项符号	7	1219		分叉（就近：叉形）
+cuIcon-pick	check-small	outline	方框符号	1	201		挑选（就近：小勾）
+cuIcon-wenzi	add-text-two	outline	图文编辑	4	596		文字（专有名）
+cuIcon-ellipse	more-two	outline	状态符号	5	667		省略号（就近：更多）
+cuIcon-qr_code	two-dimensional-code-one	outline	杂项符号	12	1156		二维码（另一源）
+cuIcon-dianhua	phone-telephone	outline	设备工具	2	872		电话（专有名）
+cuIcon-cuIcon	bookmark	outline	品牌标识	3	533	孔叠孔2块 网格重描3块	库标（就近：书签）
+cuIcon-loading2	loading-two	outline	状态符号	16	2752		加载二
+cuIcon-btn	switch-button	outline	方框符号	6	2646	孔叠孔2块 网格重描6块	按钮（就近：切换按钮）

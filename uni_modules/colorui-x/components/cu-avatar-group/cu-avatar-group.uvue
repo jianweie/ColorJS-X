@@ -1,0 +1,175 @@
+<template>
+	<view :class="rootClass" :style="customStyle">
+		<view v-for="(url, index) in showUrls" :key="index" :class="itemClass" :style="itemStyle(index)">
+			<cu-avatar :src="url" :size="size" :shape="shape" :mode="mode"></cu-avatar>
+		</view>
+		<view v-if="moreText != ''" :class="moreClass" :style="moreStyle" @tap="onShowMore">
+			<text class="cu-avatar-group__more-text" :style="moreTextStyle">{{ moreText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { numText } from '../../utils/number.uts'
+	// 落点改为本组件自有的 __item 节点（描边正好包住单个头像），色走同值的 $cu-bg-page，线宽 4upx 按发丝线退化口径落 1px。
+	import CuAvatar from '../cu-avatar/cu-avatar.uvue'
+
+	const props = defineProps({
+		// 图片地址数组
+		urls: { type: Array, default: (): string[] => [] },
+		// 最大数量
+		maxCount: { type: Number, default: 5 },
+		// 形状
+		shape: { type: String, default: 'circle' },
+		// 模式
+		mode: { type: String, default: 'scaleToFill' },
+		// 是否显示更多
+		showMore: { type: Boolean, default: true },
+		// 尺寸档
+		size: { type: Number, default: 40 },
+		// → 声明未消费，本件 urls 只收字符串数组（同 cu-subsection 的 keyName 处置）
+		// 取图键名
+		keyName: { type: String, default: '' },
+		// 间隔
+		gap: { type: Number, default: 0.5 },
+		// 附加值
+		extraValue: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['showMore'])
+
+	// 本仓不直接用 Array.slice（跨端泛型返回类型无实测先例）→ 循环截断，元素用 `'' +` 收成字符串
+	// （写法先例 cu-subsection.uvue:86-88、cu-index-list.uvue:68 的收口口径，两种类型推断下都成立）
+	const showUrls = computed((): string[] => {
+		const out: string[] = []
+		let i: number = 0
+		while (i < props.urls.length && i < props.maxCount) {
+			out.push('' + props.urls[i])
+			i = i + 1
+		}
+		return out
+	})
+
+	const rootClass = computed((): string => {
+		let cls = 'cu-avatar-group'
+		if (props.customClass != '') {
+			cls += ' ' + props.customClass
+		}
+		return cls
+	})
+
+	function itemStyle(index: number): string {
+		if (index == 0) {
+			return ''
+		}
+		return 'margin-left:-' + (props.size * props.gap * 2).toString() + 'rpx;'
+	}
+
+	// __item 同时承担 ColorUI 侧的头像描边（见文件头），所以形状类必须跟着 shape 走
+	const itemClass = computed((): string => {
+		if (props.shape == 'square') {
+			return 'cu-avatar-group__item cu-avatar-group__item--square'
+		}
+		return 'cu-avatar-group__item cu-avatar-group__item--circle'
+	})
+
+	// 本仓把 more 节点提到 v-for 之后作兄弟节点（理由见「未做项」的叠加说明）→ 去掉「最后一项」这一半条件，其余逐字保留
+	// 数字转串走 utils/number.uts 的 numText（体检 P3-1 收敛前是本文件内的同名函数）：
+	// UTS 的 number 在 Kotlin 侧可能是 Double，`3.0.toString()` 会带尾零，显示串要收掉。
+
+	const moreText = computed((): string => {
+		if (!props.showMore) {
+			return ''
+		}
+		if (!(props.urls.length > props.maxCount || props.extraValue > 0)) {
+			return ''
+		}
+		if (props.extraValue > 0) {
+			return '+' + numText(props.extraValue)
+		}
+		return '+' + numText(props.urls.length - showUrls.value.length)
+	})
+
+	const moreStyle = computed((): string => {
+		return 'width:' + (props.size * 2).toString() + 'rpx;height:' + (props.size * 2).toString() + 'rpx;'
+	})
+
+	const moreClass = computed((): string => {
+		if (props.shape == 'square') {
+			return 'cu-avatar-group__more cu-avatar-group__more--square'
+		}
+		return 'cu-avatar-group__more cu-avatar-group__more--circle'
+	})
+
+	const moreTextStyle = computed((): string => {
+		return 'font-size:' + (props.size * 0.8).toString() + 'rpx;'
+	})
+
+	function onShowMore() {
+		emit('showMore')
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../theme/token.scss';
+
+	.cu-avatar-group {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 1;
+	}
+
+	.cu-avatar-group__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		border-style: solid;
+		border-width: 1px;
+		border-color: $cu-bg-page;
+	}
+
+	/* shape 两档：与 cu-avatar 自身的圆角档同值（$cu-radius-circle / $cu-radius-md），
+	   描边套在头像外沿，故两档必须同步（换算与取舍见 cu-avatar.uvue 同档注释） */
+	.cu-avatar-group__item--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-avatar-group__item--square {
+		border-radius: $cu-radius-md;
+	}
+
+	.cu-avatar-group__more {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		margin-left: $cu-space-xs;
+		background-color: $cu-shadow-color;
+	}
+
+	.cu-avatar-group__more--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-avatar-group__more--square {
+		border-radius: $cu-radius-md;
+	}
+
+	.cu-avatar-group__more-text {
+		flex-shrink: 0;
+		text-align: center;
+		color: $cu-color-white;
+	}
+</style>

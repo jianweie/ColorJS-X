@@ -1,0 +1,27 @@
+NOTICE —— 本目录 296 枚 SVG 的上游来源与改动声明
+================================================
+
+来源：Volcengine IconPark（https://iconpark.oceanengine.com/official），
+许可证：Apache License 2.0（原文随附于本目录 `LICENSE-APACHE-2.0.txt`，11,352 B）。
+
+本目录每个 `<name>.svg` 都由 IconPark 的一枚图标派生而来，对应关系逐枚记在
+`manifest.tsv` 第 5 列 `note` 的 `iconpark:<上游图标 id> <主题>` 前缀里，
+例如 `cuIcon-check` 的 note 以 `iconpark:correct outline` 开头。
+上游原始数据缓存（2,658 枚，`icons-vendor/iconpark/icons.json`）不随包发出。
+
+改动声明（Apache-2.0 第 4 条要求声明派生作品的修改）：本目录的文件不是上游原样副本，
+由本仓 `../scripts/icon-normalize.mjs` 按下列规则重绘，改动均为字体化所必需 ——
+
+1. 画布从上游的 48×48 放大到 1024×1024（字体 em 方格），可视内容收进 896×896、四周留 64 衬。
+2. 描边（`stroke`）逐段转成闭合的填充轮廓（`fill`）：字体编译器不认 `stroke`，
+   这一步用斜接偏移把线宽展开成实体边界，并按非零环绕规则定墨/孔。
+3. 只保留 `<path>`，去掉 `<g>` / `transform` / `<image>` / `<filter>` / `<text>` / 渐变 / fill 色值，
+   使字形颜色继承 CSS `color`，随主题与暗黑切换。
+4. 净面积为零的子路径被剔除；轮廓冲突处按网格重描；这两类会在
+   `report.tsv` 的 `flags` 列留下标记，供目检追溯。
+
+因此：本目录的字形与上游同名图标在观感上同源但不逐像素相同；
+上游图标 id 与主题的对应关系、以及每枚的旗标，都在 `manifest.tsv` / `report.tsv` 里可查。
+
+品牌类图标（`cuIcon-weixin` / `cuIcon-weibo` / `cuIcon-github` / `cuIcon-taoxiaopu` 等）
+沿用 IconPark 的品牌图形，其商标与品牌图形权利归各自权利人，本声明不构成商标授权。

@@ -1,0 +1,104 @@
+<template>
+	<view class="cu-progress" :class="rootClass" :style="[customStyle, trackStyle]">
+		<view class="cu-progress__bar" :style="barStyle">
+			<slot>
+				<text v-if="showText && clamped >= 10" class="cu-progress__text">{{ clamped }}%</text>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+
+	const props = defineProps({
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 百分比
+		percentage: { type: Number, default: 0 },
+		// 是否显示文字
+		showText: { type: Boolean, default: true },
+		// 尺寸档
+		size: { type: String, default: 'normal' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const clamped = computed((): number => {
+		let p = props.percentage
+		if (p < 0) { p = 0 }
+		if (p > 100) { p = 100 }
+		return p
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-progress'
+		c = c + ' cu-progress--' + props.size
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const trackStyle = computed((): string => {
+		if (props.inactiveColor != '') { return 'background-color:' + props.inactiveColor + ';' }
+		return ''
+	})
+
+	const barStyle = computed((): string => {
+		let s = 'width:' + clamped.value + '%;'
+		const color = props.activeColor
+		if (color != '') {
+			if (color.indexOf('gradient') != -1) { s = s + 'background-image:' + color + ';' }
+			else { s = s + 'background-color:' + color + ';' }
+		}
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-progress {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		background-color: $cu-bg-grey-light;
+	}
+
+	.cu-progress--normal {
+		height: $cu-space-base;
+	}
+
+	.cu-progress--sm {
+		height: $cu-space-sm;
+	}
+
+	.cu-progress--xs {
+		height: $cu-space-xs;
+	}
+
+	.cu-progress__bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-around;
+		height: 100%;
+		flex-shrink: 0;
+		background-color: $cu-color-green;
+		transition: width 0.6s ease;
+	}
+
+	.cu-progress__text {
+		font-size: $cu-font-size-xs;
+		color: $cu-color-white;
+		flex-shrink: 0;
+	}
+</style>

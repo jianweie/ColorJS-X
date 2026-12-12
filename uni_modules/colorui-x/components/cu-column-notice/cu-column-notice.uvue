@@ -1,0 +1,157 @@
+<template>
+	<view class="cu-column-notice" :class="rootClass" :style="customStyle" @tap="onClick">
+		<view v-if="icon != ''" class="cu-column-notice__left-icon">
+			<slot name="icon">
+				<cu-icon :name="icon" size="38rpx" :color="color"></cu-icon>
+			</slot>
+		</view>
+		<swiper
+			class="cu-column-notice__swiper"
+			:vertical="swiperVertical"
+			:circular="true"
+			:autoplay="true"
+			:interval="duration"
+			:disable-touch="disableTouch"
+			@change="onNoticeChange"
+		>
+			<swiper-item v-for="(item, index) in textList" :key="index" class="cu-column-notice__item">
+				<text class="cu-column-notice__item-text" :style="textStyle">{{ item }}</text>
+			</swiper-item>
+		</swiper>
+		<view v-if="mode == 'link' || mode == 'closable'" class="cu-column-notice__right-icon">
+			<cu-icon v-if="mode == 'link'" name="cuIcon-right" size="34rpx" :color="color"></cu-icon>
+			<view v-else class="cu-column-notice__close" @tap.stop="onClose">
+				<cu-icon name="cuIcon-close" size="32rpx" :color="color"></cu-icon>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 文字内容
+		text: { type: Array, default: (): Array<any> => [] },
+		// 图标名称
+		icon: { type: String, default: 'cuIcon-notificationfill' },
+		// 模式
+		mode: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 字号
+		fontSize: { type: Number, default: 14 },
+		// 速度
+		speed: { type: Number, default: 80 },
+		// 步进值
+		step: { type: Boolean, default: false },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 1500 },
+		// 是否禁用触摸
+		disableTouch: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'close'])
+
+	const currentIndex = ref<number>(0)
+
+	const swiperVertical = computed((): boolean => {
+		return !props.step
+	})
+
+	// 收口写法同 cu-index-list.uvue:69-78：Array 元素静态类型本仓无实测 ⇒ 逐元素 `'' +` 转串后再进 v-for
+	const textList = computed((): Array<string> => {
+		const out: Array<string> = []
+		for (let i = 0; i < props.text.length; i++) {
+			out.push('' + props.text[i])
+		}
+		return out
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.fontSize * 2) + 'rpx;'
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		return s
+	})
+
+	function onNoticeChange(e: UniSwiperChangeEvent) {
+		currentIndex.value = e.detail.current
+	}
+
+	function onClick() {
+		emit('click', currentIndex.value)
+	}
+
+	function onClose() {
+		emit('close')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / animation.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-column-notice {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+	}
+
+	.cu-column-notice__left-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-column-notice__swiper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		height: 32rpx;
+	}
+
+	.cu-column-notice__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.cu-column-notice__item-text {
+		font-size: $cu-font-size-base;
+		color: $cu-color-yellow;
+	}
+
+	.cu-column-notice__right-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-column-notice__close {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+</style>

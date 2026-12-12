@@ -1,0 +1,66 @@
+<script setup lang="uts">
+	import { initTheme } from './stores/theme.uts'
+	import { initLocale } from './stores/locale.uts'
+
+	// #ifdef APP-ANDROID || APP-HARMONY
+	let firstBackTime = 0
+	// #endif
+
+	onLaunch(() => {
+		initTheme()
+		initLocale()
+		console.log('App Launch')
+	})
+
+	onAppShow(() => {
+		console.log('App Show')
+	})
+
+	onAppHide(() => {
+		console.log('App Hide')
+	})
+
+	// #ifdef APP-ANDROID || APP-HARMONY
+	onLastPageBackPress(() => {
+		console.log('App LastPageBackPress')
+		if (firstBackTime == 0) {
+			uni.showToast({
+				title: '再按一次退出应用',
+				position: 'bottom',
+			})
+			firstBackTime = Date.now()
+			setTimeout(() => {
+				firstBackTime = 0
+			}, 2000)
+		} else if (Date.now() - firstBackTime < 2000) {
+			firstBackTime = Date.now()
+			uni.exit()
+		}
+	})
+
+	onExit(() => {
+		console.log('App Exit')
+	})
+	// #endif
+
+	// 全局错误入口：未捕获异常至少进控制台，不再完全静默。
+	// onUnhandledRejection 不挂：HBuilderX 5.26 只在 App 接口里声明，全局函数编译报「找不到名称」（编译轮 103）。
+	onError((error: any) => {
+		console.error('App Error: ' + error)
+	})
+</script>
+
+<style lang="scss">
+	/* 全局基础样式：内置极简版。
+	   若接入 colorui-x 组件库并需要完整主题/图标样式，把下方 @import 换成 colorui-x 的 theme/*.css 即可。 */
+	@import './theme/base.css';
+
+	/*每个页面公共css */
+	.uni-row {
+		flex-direction: row;
+	}
+
+	.uni-column {
+		flex-direction: column;
+	}
+</style>

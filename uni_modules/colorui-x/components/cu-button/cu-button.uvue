@@ -1,0 +1,308 @@
+<template>
+	<view class="cu-button" :class="rootClass" :style="[customStyle, rootStyle]" :hover-class="hoverClass" :hover-start-time="hoverStartTime" :hover-stay-time="hoverStayTime" @tap="onClick">
+		<cu-icon v-if="!loading && icon != ''" class="cu-button__icon" :name="icon"></cu-icon>
+		<text v-if="loading" :class="textClass" :style="textStyle">{{ loadingDisplayText }}</text>
+		<slot v-else>
+			<text :class="textClass" :style="textStyle">{{ text }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 是否细边框
+		hairline: { type: Boolean, default: false },
+		// 类型
+		type: { type: String, default: 'info' },
+		// 尺寸档
+		size: { type: String, default: 'normal' },
+		// 形状
+		shape: { type: String, default: 'square' },
+		// 是否镂空
+		plain: { type: Boolean, default: false },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 加载中的文字
+		loadingText: { type: String, default: '' },
+		// 加载样式
+		loadingMode: { type: String, default: 'spinner' },
+		// 加载图标尺寸
+		loadingSize: { type: Number, default: 15 },
+		// 开放能力类型
+		openType: { type: String, default: '' },
+		// 表单提交类型
+		formType: { type: String, default: '' },
+		// 跳转小程序时的参数
+		appParameter: { type: String, default: '' },
+		// 是否阻止点击态冒泡
+		hoverStopPropagation: { type: Boolean, default: true },
+		// 语言
+		lang: { type: String, default: 'en' },
+		// 会话来源
+		sessionFrom: { type: String, default: '' },
+		// 发送消息卡片标题
+		sendMessageTitle: { type: String, default: '' },
+		// 发送消息卡片路径
+		sendMessagePath: { type: String, default: '' },
+		// 发送消息卡片图片
+		sendMessageImg: { type: String, default: '' },
+		// 是否显示消息卡片
+		showMessageCard: { type: Boolean, default: false },
+		// 数据字段名
+		dataName: { type: String, default: '' },
+		// 节流时间（毫秒）
+		throttleTime: { type: Number, default: 0 },
+		// 按住后多久出现点击态（毫秒）
+		hoverStartTime: { type: Number, default: 0 },
+		// 松开后点击态保留多久（毫秒）
+		hoverStayTime: { type: Number, default: 200 },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'getphonenumber', 'getuserinfo', 'error', 'opensetting', 'launchapp', 'agreeprivacyauthorization'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-button'
+		if (props.color == '') {
+			c = c + ' cu-button--' + props.type
+		}
+		c = c + ' cu-button--' + props.shape
+		c = c + ' cu-button--' + props.size
+		if (props.disabled) { c = c + ' cu-button--disabled' }
+		if (props.plain) { c = c + ' cu-button--plain' }
+		if (props.hairline) { c = c + ' cu-button--hairline' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 按下态：`hover-class` 在 App-Android（VDOM）真机实测生效，`:active` 不生效 ⇒ 点击态只能走 hover-class 一条路
+	const hoverClass = computed((): string => {
+		return (!props.disabled && !props.loading) ? 'cu-button--hover' : ''
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-button__text cu-button__text--' + props.size
+		if (props.color == '') {
+			c = c + ' cu-button__text--' + props.type
+			if (props.plain) { c = c + ' cu-button__text--' + props.type + '--plain' }
+		} else if (!props.plain) {
+			c = c + ' cu-button__text--inverse'
+		}
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		const color = props.color
+		if (color == '') { return '' }
+		let s = ''
+		if (color.indexOf('gradient') != -1) {
+			s = s + 'border-width:0px;'
+			if (!props.plain) { s = s + 'background-image:' + color + ';' }
+		} else {
+			s = s + 'border-color:' + color + ';border-width:1px;border-style:solid;'
+		}
+		if (!props.plain) { s = s + 'background-color:' + color + ';' }
+		return s
+	})
+
+	const textStyle = computed((): string => {
+		if (props.color != '' && props.plain) { return 'color:' + props.color + ';' }
+		return ''
+	})
+
+	const loadingDisplayText = computed((): string => {
+		return props.loadingText != '' ? props.loadingText : props.text
+	})
+
+	let lastClickTime = 0
+
+	function onClick() {
+		if (props.disabled || props.loading) { return }
+		if (props.throttleTime <= 0) {
+			emit('click')
+			return
+		}
+		const now = Date.now()
+		if (now - lastClickTime >= props.throttleTime) {
+			lastClickTime = now
+			emit('click')
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* 根上不写 font-size / color：App 渲染层明确告警 `style property font-size|color is only supported on
+	   <text>|<button>|<input>|<textarea>`（2026-10-19 真机运行日志），字号字色一律由 .cu-button__text--* 承担 */
+	.cu-button {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		border-style: solid;
+		border-width: 1px;
+		border-color: $cu-border-light;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-button--large {
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-button--normal {
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-button--small {
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-button--mini {
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-button--circle {
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-button--square {
+		border-radius: $cu-radius-base;
+	}
+
+	/* ============ 主题色：type 五档（须排在 --plain 之前，同特异性靠源码顺序决胜） ============ */
+	/* 五档只写底色与描边色，文字色由 .cu-button__text--<type> 承担（理由见上方根节点注释的渲染层告警） */
+	.cu-button--info {
+		background-color: $cu-bg-surface;
+		border-color: $cu-border-light;
+	}
+
+	.cu-button--success {
+		background-color: $cu-color-green;
+		border-color: $cu-color-green;
+	}
+
+	.cu-button--primary {
+		background-color: $cu-color-blue;
+		border-color: $cu-color-blue;
+	}
+
+	.cu-button--error {
+		background-color: $cu-color-red;
+		border-color: $cu-color-red;
+	}
+
+	.cu-button--warning {
+		background-color: $cu-color-orange;
+		border-color: $cu-color-orange;
+	}
+
+	.cu-button--hover {
+		opacity: 0.85;
+	}
+
+	.cu-button--plain {
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-button--hairline {
+		border-width: 1px;
+	}
+
+	.cu-button--disabled {
+		opacity: 0.5;
+	}
+
+	/* ============ 文字节点：字号 ============ */
+	.cu-button__text--large {
+		font-size: $cu-font-size-lg;
+	}
+
+	.cu-button__text--normal {
+		font-size: $cu-font-size-base;
+	}
+
+	.cu-button__text--small {
+		font-size: $cu-font-size-sm;
+	}
+
+	.cu-button__text--mini {
+		font-size: $cu-font-size-xs;
+	}
+
+	/* ============ 文字节点：实心底反白 ============ */
+	.cu-button__text--info {
+		color: $cu-text-main;
+	}
+
+	.cu-button__text--success {
+		color: $cu-color-white;
+	}
+
+	.cu-button__text--primary {
+		color: $cu-color-white;
+	}
+
+	.cu-button__text--error {
+		color: $cu-color-white;
+	}
+
+	.cu-button__text--warning {
+		color: $cu-color-white;
+	}
+
+	.cu-button__text--inverse {
+		color: $cu-color-white;
+	}
+
+	/* ============ 文字节点：镂空底用主题色本身（须排在反白组之后） ============ */
+	.cu-button__text--info--plain {
+		color: $cu-text-main;
+	}
+
+	.cu-button__text--success--plain {
+		color: $cu-color-green;
+	}
+
+	.cu-button__text--primary--plain {
+		color: $cu-color-blue;
+	}
+
+	.cu-button__text--error--plain {
+		color: $cu-color-red;
+	}
+
+	.cu-button__text--warning--plain {
+		color: $cu-color-orange;
+	}
+
+	.cu-button__icon {
+		margin-right: $cu-space-xs;
+	}
+</style>

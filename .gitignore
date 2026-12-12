@@ -1,0 +1,18 @@
+unpackage/
+.DS_Store
+.hbuilderx/
+
+# ===== 本地工具与临时文件（2026-12-02 追加）=====
+node_modules/
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+Thumbs.db
+desktop.ini
+.idea/
+
+# 图标字体的上游素材（生成用，运行期不需要；与组件库源仓口径一致）
+uni_modules/colorui-x/icons-vendor/

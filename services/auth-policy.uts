@@ -1,0 +1,20 @@
+import { AppConfig } from '../types/config.uts'
+import { AuthTokens } from '../types/auth.uts'
+import { RequestOptions } from '../types/api.uts'
+
+export function shouldAuthenticate(config: AppConfig, options: RequestOptions): boolean {
+	return config.auth.mode == 'bearer' && options.auth
+}
+
+export function isMockAuth(config: AppConfig): boolean {
+	return config.auth.mode == 'bearer' && config.auth.provider == 'mock' && config.network.dataSource == 'mock'
+}
+
+export function isPasswordAuth(config: AppConfig): boolean {
+	return config.auth.mode == 'bearer' && config.auth.provider == 'password' && config.network.dataSource == 'remote' && config.network.baseUrl.trim().length > 0 && config.auth.password != null
+}
+
+export function createMockSession(userName: string, password: string): AuthTokens | null {
+	if (userName.trim().length == 0 || password.length == 0) return null
+	return { accessToken: 'mock-access-token', expiresIn: 0 }
+}

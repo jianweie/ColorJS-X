@@ -1,0 +1,238 @@
+<template>
+	<view class="cu-cell" :class="rootClass" :style="customStyle" :hover-class="hoverClass" :hover-stay-time="250" @tap="onClick">
+		<view class="cu-cell__body" :class="bodyClass">
+			<view class="cu-cell__body__content">
+				<view v-if="icon != ''" class="cu-cell__left-icon-wrap">
+					<slot name="icon">
+						<cu-icon :name="icon"></cu-icon>
+					</slot>
+				</view>
+				<view class="cu-cell__title">
+					<slot name="title">
+						<text v-if="title != ''" class="cu-cell__title-text" :class="titleClass" :style="titleStyle">{{ title }}</text>
+					</slot>
+					<slot name="label">
+						<text v-if="label != ''" class="cu-cell__label" :class="labelClass">{{ label }}</text>
+					</slot>
+				</view>
+			</view>
+			<slot name="value">
+				<text v-if="value != ''" class="cu-cell__value" :class="valueClass">{{ value }}</text>
+			</slot>
+			<view v-if="isLink" class="cu-cell__right-icon-wrap" :class="arrowClass">
+				<slot name="right-icon">
+					<cu-icon :name="rightIcon"></cu-icon>
+				</slot>
+			</view>
+		</view>
+		<view v-if="border" class="cu-cell__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { openPage } from '../../utils/route.uts'
+	// 分组效果全部由各组件自身 props（border/title）+ DOM 嵌套完成，故本仓不需要 provide/inject，也不引入隐式全局状态。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 标题文字
+		title: { type: String, default: '' },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 当前值
+		value: { type: String, default: '' },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否显示边框
+		border: { type: Boolean, default: true },
+		// 是否居中
+		center: { type: Boolean, default: false },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' },
+		// 是否可点击
+		clickable: { type: Boolean, default: false },
+		// 是否链接样式
+		isLink: { type: Boolean, default: false },
+		// 是否必填
+		required: { type: Boolean, default: false },
+		// 右侧图标
+		rightIcon: { type: String, default: 'cuIcon-right' },
+		// 箭头方向
+		arrowDirection: { type: String, default: '' },
+		// 图标样式对象
+		iconStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 右侧图标样式对象
+		rightIconStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 标题样式
+		titleStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 尺寸档
+		size: { type: String, default: '' },
+		// 是否阻止
+		stop: { type: Boolean, default: true },
+		// 名称
+		name: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const hoverClass = computed((): string => {
+		return (!props.disabled && (props.clickable || props.isLink)) ? 'cu-cell--hover' : ''
+	})
+
+	const bodyClass = computed((): string => {
+		let c = ''
+		if (props.center) { c = c + ' cu-cell--center' }
+		if (props.size == 'large') { c = c + ' cu-cell__body--large' }
+		return c
+	})
+
+	const titleClass = computed((): string => {
+		let c = ''
+		if (props.disabled) { c = c + ' cu-cell--disabled' }
+		if (props.size == 'large') { c = c + ' cu-cell__title-text--large' }
+		return c
+	})
+
+	const labelClass = computed((): string => {
+		let c = ''
+		if (props.disabled) { c = c + ' cu-cell--disabled' }
+		if (props.size == 'large') { c = c + ' cu-cell__label--large' }
+		return c
+	})
+
+	const valueClass = computed((): string => {
+		let c = ''
+		if (props.disabled) { c = c + ' cu-cell--disabled' }
+		if (props.size == 'large') { c = c + ' cu-cell__value--large' }
+		return c
+	})
+
+	const arrowClass = computed((): string => {
+		if (props.arrowDirection == 'up') { return ' cu-cell__right-icon-wrap--up' }
+		if (props.arrowDirection == 'down') { return ' cu-cell__right-icon-wrap--down' }
+		return ''
+	})
+
+	// 2026-10-28 工具库 v0.3：四分支已收敛到 utils/route.uts 的 openPage（体检 E9 两处逐字重复），失败日志前缀统一 [colorui-x]。
+	function onClick() {
+		if (props.disabled) { return }
+		const payload: UTSJSONObject = { name: props.name }
+		emit('click', payload)
+		openPage(props.url, props.linkType)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+
+	/* body 上不写 font-size / color：App 渲染层告警 `style property font-size|color is only supported on
+	   <text>|<button>|<input>|<textarea>`（2026-10-19 真机运行日志），字号字色由三段文字各自的类承担 */
+	.cu-cell__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-cell__body__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+	}
+
+	.cu-cell--center {
+		align-items: center;
+	}
+
+	.cu-cell__body--large {
+		padding-top: $cu-space-base;
+		padding-bottom: $cu-space-base;
+	}
+
+	.cu-cell__left-icon-wrap,
+	.cu-cell__right-icon-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.cu-cell__left-icon-wrap {
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-cell__right-icon-wrap {
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-cell__right-icon-wrap--up {
+		transform: rotate(-90deg);
+	}
+
+	.cu-cell__right-icon-wrap--down {
+		transform: rotate(90deg);
+	}
+
+	.cu-cell__title {
+		flex: 1;
+	}
+
+	.cu-cell__title-text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+
+	.cu-cell__title-text--large {
+		font-size: $cu-font-size-lg;
+	}
+
+	.cu-cell__label {
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-cell__label--large {
+		font-size: $cu-font-size-base;
+	}
+
+	.cu-cell__value {
+		text-align: right;
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-cell__value--large {
+		font-size: $cu-font-size-md;
+	}
+
+	.cu-cell--hover {
+		background-color: $cu-bg-page;
+	}
+
+	.cu-cell--disabled {
+		color: $cu-border-dark;
+	}
+
+	.cu-cell__line {
+		height: 1px;
+		background-color: $cu-border-light;
+	}
+</style>

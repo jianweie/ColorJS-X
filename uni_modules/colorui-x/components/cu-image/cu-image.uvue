@@ -1,0 +1,163 @@
+<template>
+	<view :class="rootClass" :style="[customStyle, rootStyle]" @tap="onClick">
+		<image v-if="!isError" class="cu-image__image" :src="src" :mode="mode" @load="onImageLoad" @error="onImageError"></image>
+		<view v-if="isError && showError" :class="errorClass">
+			<slot name="error">
+				<cu-icon :name="errorIcon" :size="errorIconSize"></cu-icon>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// emits 3 条（JSDoc :89-91，源码 :155/:161/:167）；slot 2 条具名（loading :37、error :54），本仓只落 error（理由见「未做项」）。
+	// 本仓 position / transition 均无实测先例（附 D 第 22 条）→ 改为「错误态随流」：isError 时不渲染 <image>，
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 资源地址
+		src: { type: String, default: '' },
+		// 模式
+		mode: { type: String, default: 'aspectFill' },
+		// 宽度
+		width: { type: Number, default: 300 },
+		// 高度
+		height: { type: Number, default: 225 },
+		// 形状
+		shape: { type: String, default: 'square' },
+		// 圆角
+		radius: { type: Number, default: 0 },
+		// 是否懒加载
+		lazyLoad: { type: Boolean, default: true },
+		// 长按是否显示菜单
+		showMenuByLongpress: { type: Boolean, default: true },
+		// 本仓不渲染 loading 遮罩（结构降级，同根注释）→ 声明未消费。
+		// 加载图标
+		loadingIcon: { type: String, default: 'cuIcon-pic' },
+		// 错误图标
+		errorIcon: { type: String, default: 'cuIcon-roundclose' },
+		// 本仓不渲染 loading 遮罩 → 声明未消费（2026-10-27 起 @load 已绑定，缺的是遮罩层，不是事件）
+		// 是否显示加载态
+		showLoading: { type: Boolean, default: true },
+		// 是否显示错误态
+		showError: { type: Boolean, default: true },
+		// 是否淡入淡出
+		fade: { type: Boolean, default: true },
+		// 是否使用 webp
+		webp: { type: Boolean, default: false },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 500 },
+		// → 本仓无 loading 遮罩，该 prop 无落点 → 声明未消费（错误遮罩底色走 $cu-bg-skeleton 类档）
+		// 背景色
+		bgColor: { type: String, default: '#f3f4f6' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'error', 'load'])
+
+	// 本仓文字/图标尺寸只能显式下发（cu-icon 契约只有 name/size/color，Ccu-icon:10-25）→ 用内联常量。
+	const errorIconSize = '46rpx'
+
+	// 本仓 2026-10-27 起绑了 @load/@error（类型见 builtin-dts native/UniImageLoadEvent.d.ts / UniImageErrorEvent.d.ts）：
+	const imgFailed = ref(false)
+
+	watch((): string => props.src, () => {
+		imgFailed.value = false
+	})
+
+	const isError = computed((): boolean => {
+		return props.src == '' || imgFailed.value
+	})
+
+	function onImageLoad(e: UniImageLoadEvent) {
+		imgFailed.value = false
+		const payload: UTSJSONObject = { width: e.detail.width, height: e.detail.height }
+		emit('load', payload)
+	}
+
+	function onImageError(e: UniImageErrorEvent) {
+		imgFailed.value = true
+		const payload: UTSJSONObject = { errMsg: e.detail.errMsg }
+		emit('error', payload)
+	}
+
+	const rootStyle = computed((): string => {
+		let style = 'width:' + (props.width * 2).toString() + 'rpx;'
+		style += 'height:' + (props.height * 2).toString() + 'rpx;'
+		if (props.shape != 'circle' && props.radius > 0) {
+			style += 'border-radius:' + (props.radius * 2).toString() + 'rpx;'
+		}
+		return style
+	})
+
+	const rootClass = computed((): string => {
+		let cls = 'cu-image'
+		if (props.shape == 'circle') {
+			cls += ' cu-image--circle'
+		}
+		if (props.radius > 0) {
+			cls += ' cu-image--clip'
+		}
+		if (props.customClass != '') {
+			cls += ' ' + props.customClass
+		}
+		return cls
+	})
+
+	// 根已挂 clip 时遮罩被父级裁切，无需重复下发圆角 → 只在 circle 且 radius==0 时需要类
+	const errorClass = computed((): string => {
+		let cls = 'cu-image__error'
+		if (props.shape == 'circle' && props.radius == 0) {
+			cls += ' cu-image--circle'
+		}
+		return cls
+	})
+
+	function onClick() {
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / animation.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* App 端 flex-shrink 初值为 0（真机实测-调试台.md 第 10 节）→ 仍按基线显式写出 */
+	.cu-image {
+		display: flex;
+		flex-direction: row;
+		flex-shrink: 0;
+	}
+
+	.cu-image--clip {
+		overflow: hidden;
+	}
+
+	.cu-image--circle {
+		border-radius: $cu-radius-circle;
+	}
+
+	.cu-image__image {
+		width: 100%;
+		height: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-image__error {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+		flex-shrink: 0;
+		background-color: $cu-bg-skeleton;
+	}
+</style>

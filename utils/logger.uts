@@ -1,0 +1,29 @@
+// ColorJS-X 内置日志出口（不依赖 colorui-x）。
+//  · cuWarn(msg)：真问题（非法参数、平台 API 失败）。默认打；同一文案全局只打一次。
+//  · cuDebug(msg)：排障用过程日志。默认不打，setDebug(true) 打开。
+//  · setLogEnabled(false)：整包静音（生产接入方可关掉全部日志，不影响功能）。
+
+let logEnabled = true
+let debugEnabled = false
+const shown: Array<string> = []
+
+export function setLogEnabled(on: boolean) {
+	logEnabled = on
+}
+
+export function setDebug(on: boolean) {
+	debugEnabled = on
+}
+
+export function cuWarn(msg: string) {
+	if (!logEnabled) { return }
+	if (shown.indexOf(msg) >= 0) { return }
+	// 去重表只增到 100 条就停：长跑页面里动态拼串的告警不能把内存顶起来
+	if (shown.length < 100) { shown.push(msg) }
+	console.warn(msg)
+}
+
+export function cuDebug(msg: string) {
+	if (!logEnabled || !debugEnabled) { return }
+	console.log(msg)
+}

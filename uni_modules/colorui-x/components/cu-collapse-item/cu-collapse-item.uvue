@@ -1,0 +1,249 @@
+<template>
+	<view class="cu-collapse-item" :class="rootClass" :style="customStyle">
+		<view class="cu-collapse-item__head" @tap="onClick">
+			<view v-if="icon != ''" class="cu-collapse-item__left-icon-wrap">
+				<slot name="icon">
+					<cu-icon :name="icon"></cu-icon>
+				</slot>
+			</view>
+			<view class="cu-collapse-item__title">
+				<slot name="title">
+					<text v-if="title != ''" class="cu-collapse-item__title-text" :class="disabledClass">{{ title }}</text>
+				</slot>
+				<text v-if="label != ''" class="cu-collapse-item__label" :class="disabledClass">{{ label }}</text>
+			</view>
+			<slot name="value">
+				<text v-if="value != ''" class="cu-collapse-item__value" :class="disabledClass">{{ value }}</text>
+			</slot>
+			<view v-if="isLink" class="cu-collapse-item__right-icon-wrap">
+				<slot name="right-icon">
+					<text class="cu-collapse-item__arrow">{{ arrowGlyph }}</text>
+				</slot>
+			</view>
+		</view>
+		<view v-if="border && effectiveExpanded" class="cu-collapse-item__line"></view>
+		<view class="cu-collapse-item__content" :style="contentStyle">
+			<view v-if="effectiveExpanded" class="cu-collapse-item__content__body">
+				<slot></slot>
+			</view>
+		</view>
+		<view v-if="border" class="cu-collapse-item__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 再加 1 条 expanded：独立使用时的展开状态下发位（接入 cu-collapse 后由组的 value 集合决定），契约说明见下。本件 props 合计 16 条。
+	// 父子契约（P1-3 已接通）：接入 cu-collapse 时展开态由组的 value 集合推导，点击经注入的 toggle 回写组；
+	// 独立使用时仍完全由 props expanded 决定（受控组件），点击只 emit change，由使用者回灌 :expanded。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 标题文字
+		title: { type: String, default: '' },
+		// 当前值
+		value: { type: String, default: '' },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否链接样式
+		isLink: { type: Boolean, default: true },
+		// 是否可点击
+		clickable: { type: Boolean, default: true },
+		// 是否显示边框
+		border: { type: Boolean, default: true },
+		// 对齐方式
+		align: { type: String, default: 'left' },
+		// 名称
+		name: { type: String, default: '' },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 父→子下发位：本批次父子契约唯一新增的 prop，见文件头
+		// 是否展开
+		expanded: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change'])
+
+	// ============ 组下发通道（P1-3） ============
+	// 折叠容器的 provide 项；子件是容器的 slot 内容，跨 slot 的 inject 解析已由探针验证。
+	// 每个注入项都可能为 null（独立使用时无人 provide），UTS 不允许对可空函数直接调用，故逐个判空后再调。
+	const groupGetValue = inject('cu-collapse-value') as (() => string[]) | null
+	const groupToggle = inject('cu-collapse-toggle') as ((name: string, status: string) => void) | null
+	const groupRegister = inject('cu-collapse-register') as ((name: string) => void) | null
+	const groupUnregister = inject('cu-collapse-unregister') as ((name: string) => void) | null
+
+	// 「受组管理」= 有组注入且自身 name 非空（name 是组 value 集合的比对键）；
+	// name 为空的子件在组内退回独立模式：用自身 expanded prop 与 change 事件，不参与组集合
+	function inGroup(): boolean {
+		return groupGetValue != null && props.name != ''
+	}
+
+	function readGroupExpanded(): boolean {
+		if (groupGetValue == null) { return false }
+		if (props.name == '') { return false }
+		const fn: (() => string[]) = groupGetValue as (() => string[])
+		const arr: string[] = fn()
+		for (let i: number = 0; i < arr.length; i++) {
+			if (arr[i] == props.name) { return true }
+		}
+		return false
+	}
+
+	onMounted((): void => {
+		if (groupRegister == null) { return }
+		const fn: ((name: string) => void) = groupRegister as ((name: string) => void)
+		fn(props.name)
+	})
+
+	onUnmounted((): void => {
+		if (groupUnregister == null) { return }
+		const fn: ((name: string) => void) = groupUnregister as ((name: string) => void)
+		fn(props.name)
+	})
+
+	// 接入组时由组的 value 集合决定，独立使用时取 expanded prop
+	const effectiveExpanded = computed((): boolean => {
+		if (inGroup()) { return readGroupExpanded() }
+		return props.expanded
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// disabled 时三段文字一起变灰，同 Ccu-cell:83 的理由（App 端文字颜色继承未实测，逐段挂类）
+	const disabledClass = computed((): string => {
+		if (props.disabled) { return ' cu-collapse-item--disabled' }
+		return ''
+	})
+
+	const arrowGlyph = computed((): string => {
+		if (effectiveExpanded.value) { return '▾' }
+		return '›'
+	})
+
+	// 由于展开侧没有确定像素高度可插值，这条过渡是否产生动画效果必须真机判定，已列入需真机验证项。
+	const contentStyle = computed((): string => {
+		const t = 'transition: height ' + props.duration.toString() + 'ms ease-in-out;'
+		if (effectiveExpanded.value) { return t }
+		return 'height: 0px;' + t
+	})
+
+	// 本仓没有动画回调可用，改按 Ccu-button:108-127 的内联节流口径用时间窗等价实现（窗口长度 = duration）。
+	let lastToggleTime = 0
+
+	function onClick() {
+		if (props.disabled) { return }
+		const now = Date.now()
+		if (props.duration > 0 && now - lastToggleTime < props.duration) { return }
+		lastToggleTime = now
+		const status = effectiveExpanded.value ? 'close' : 'open'
+		const payload: UTSJSONObject = { name: props.name, status: status }
+		// 接入组时先回写组的展开集合（组据此发 change/open/close）；独立使用时维持原来的 emit 上抛
+		if (inGroup()) {
+			if (props.name == '' || groupToggle == null) { return }
+			const fn: ((name: string, status: string) => void) = groupToggle as ((name: string, status: string) => void)
+			fn(props.name, status)
+		}
+		emit('change', payload)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-collapse-item__head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		flex-shrink: 0;
+	}
+
+	.cu-collapse-item__title {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.cu-collapse-item__title-text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+
+	.cu-collapse-item__label {
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-collapse-item__value {
+		text-align: right;
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+	}
+
+	/* 禁用色：就近取 $cu-border-dark，同 Ccu-cell:241-244 */
+	.cu-collapse-item--disabled {
+		color: $cu-border-dark;
+	}
+
+	.cu-collapse-item__left-icon-wrap,
+	.cu-collapse-item__right-icon-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.cu-collapse-item__left-icon-wrap {
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-collapse-item__right-icon-wrap {
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-collapse-item__arrow {
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-collapse-item__content {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+
+	.cu-collapse-item__content__body {
+		display: flex;
+		flex-direction: column;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		line-height: 1.3;
+		flex-shrink: 0;
+	}
+
+	.cu-collapse-item__line {
+		height: 1px;
+		background-color: $cu-border-base;
+	}
+
+</style>

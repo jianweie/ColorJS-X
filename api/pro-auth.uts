@@ -1,0 +1,25 @@
+import { getAppConfig } from '../config/app.uts'
+import { proConfig, proPasswordAuth } from '../config/pro.uts'
+import { ApiResult } from '../types/api.uts'
+import { request } from '../utils/request.uts'
+import { submitPasswordLogin } from './password-auth.uts'
+
+export function isProDemoEnabled(): boolean {
+	const config = getAppConfig()
+	return config.auth.provider == 'pro' && config.network.dataSource == 'remote' && config.network.baseUrl == proConfig.network.baseUrl
+}
+
+export function signInPro(userName: string, password: string, done: () => void, rejected: () => void): void {
+	if (!isProDemoEnabled()) { rejected(); return }
+	submitPasswordLogin(proPasswordAuth, userName, password, done, rejected)
+}
+
+export function getProAccount(done: (name: string) => void, rejected: () => void): void {
+	if (!isProDemoEnabled()) { rejected(); return }
+	request({ url: '/api/Tools/GetUserInfo', method: 'POST', data: {}, header: {}, timeout: 0, auth: true }, (res: ApiResult) => {
+		const body = res.data as UTSJSONObject | null
+		const name = body?.getString('userName')
+		if (name == null || name.length == 0) { rejected(); return }
+		done(name)
+	}, () => { rejected() })
+}

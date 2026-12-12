@@ -1,0 +1,230 @@
+<template>
+	<view v-if="show" class="cu-toast" :class="rootClass" :style="rootStyle">
+		<view class="cu-toast__content" :class="contentClass">
+			<view v-if="iconName != ''" class="cu-toast__content__icon">
+				<cu-icon :name="iconName" />
+			</view>
+			<text class="cu-toast__content__text" :class="textClass">{{ message }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 必要新增（2026-10-27 体检 P2-7）：close —— 受控形态下 duration 到点只能靠事件通知页面收显隐，载荷无。
+	// 本仓把「透明全屏层 + 防点击穿透」合并进 .cu-toast 单节点，避免两层 fixed；overlay 语义即由此节点承担。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 消息内容
+		message: { type: String, default: '' },
+		// 类型
+		type: { type: String, default: '' },
+		// 位置
+		position: { type: String, default: 'center' },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 2000 },
+		// duration 的消费口径（2026-10-27 体检 P2-7 起）：show 变 true 后起一个 setTimeout，
+		// 到点只 emit('close')、不自行改 show（受控组件，显隐归页面）；duration<=0 表示常驻不自动关。
+		// 层级
+		zIndex: { type: Number, default: 10090 },
+		// 是否显示遮罩
+		overlay: { type: Boolean, default: false },
+		// 是否标签模式
+		isTab: { type: Boolean, default: false },
+		// 参数
+		params: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 返回按钮配置
+		back: { type: Boolean, default: false },
+		// 加载样式
+		loadingMode: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const iconName = computed((): string => {
+		if (props.icon == '') { return '' }
+		return props.icon
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-toast'
+		if (props.position == 'top') {
+			c = c + ' cu-toast--top'
+		} else if (props.position == 'bottom') {
+			c = c + ' cu-toast--bottom'
+		} else {
+			c = c + ' cu-toast--center'
+		}
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const contentClass = computed((): string => {
+		let c = 'cu-toast__content'
+		if (props.type == 'loading' || props.loading) { c = c + ' cu-toast__content--loading' }
+		if (props.type == 'primary') { c = c + ' cu-toast__content--primary' }
+		else if (props.type == 'success') { c = c + ' cu-toast__content--success' }
+		else if (props.type == 'error') { c = c + ' cu-toast__content--error' }
+		else if (props.type == 'warning') { c = c + ' cu-toast__content--warning' }
+		else if (props.type == 'default') { c = c + ' cu-toast__content--default' }
+		return c
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-toast__content__text'
+		if (props.type == '') { return c + ' cu-toast__content__text--default' }
+		return c + ' cu-toast__content__text--' + props.type
+	})
+
+	// 本仓禁 vh/transform 依赖，改为固定全屏容器 + 主轴对齐（justify-content）实现 top/center/bottom ⇒ 列入真机验证项。
+	const rootStyle = computed((): string => {
+		return 'z-index:' + props.zIndex.toString() + ';'
+	})
+
+	// —— duration 自动关闭（受控形态）：到点只发 close，页面接 @close 把 show 置 false ——
+	const emit = defineEmits(['close'])
+
+	let hideTimerId: number = 0
+
+	function clearHideTimer(): void {
+		if (hideTimerId != 0) {
+			clearTimeout(hideTimerId)
+			hideTimerId = 0
+		}
+	}
+
+	function armHideTimer(): void {
+		clearHideTimer()
+		if (!props.show || props.duration <= 0) { return }
+		hideTimerId = setTimeout((): void => {
+			hideTimerId = 0
+			emit('close')
+		}, props.duration)
+	}
+
+	watch((): boolean => props.show, (): void => { armHideTimer() })
+
+	onMounted((): void => { armHideTimer() })
+
+	onUnmounted((): void => { clearHideTimer() })
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-toast {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.cu-toast--top {
+		justify-content: flex-start;
+	}
+
+	.cu-toast--center {
+		justify-content: center;
+	}
+
+	.cu-toast--bottom {
+		justify-content: flex-end;
+	}
+
+	.cu-toast__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		padding: $cu-space-sm $cu-space-lg;
+		border-radius: $cu-radius-base;
+		background-color: $cu-text-main;
+		max-width: 600rpx;
+		position: relative;
+	}
+
+	.cu-toast__content--loading {
+		flex-direction: column;
+		padding: $cu-space-lg;
+	}
+
+	.cu-toast__content--primary {
+		background-color: $cu-bg-blue-light;
+	}
+
+	.cu-toast__content--success {
+		background-color: $cu-bg-green-light;
+	}
+
+	.cu-toast__content--error {
+		background-color: $cu-bg-red-light;
+	}
+
+	.cu-toast__content--warning {
+		background-color: $cu-bg-orange-light;
+	}
+
+	.cu-toast__content--default {
+		background-color: $cu-text-main;
+	}
+
+
+	.cu-toast__content__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-right: $cu-space-xs;
+	}
+
+	.cu-toast__content__text {
+		color: $cu-color-white;
+		font-size: $cu-font-size-md;
+		line-height: $cu-font-size-md;
+		max-width: 400rpx;
+		flex-shrink: 1;
+	}
+
+	.cu-toast__content__text--default {
+		color: $cu-color-white;
+	}
+
+	.cu-toast__content__text--primary {
+		color: $cu-color-blue;
+	}
+
+	.cu-toast__content__text--success {
+		color: $cu-color-green;
+	}
+
+	.cu-toast__content__text--error {
+		color: $cu-color-red;
+	}
+
+	.cu-toast__content__text--warning {
+		color: $cu-color-orange;
+	}
+
+	.cu-toast__content__text--loading {
+		color: $cu-color-white;
+	}
+</style>

@@ -1,0 +1,253 @@
+
+import { ref } from 'vue'
+import { getStorageString, setStorageString } from '../utils/storage.uts'
+import { zhHansPack } from '../locale/zh-Hans.uts'
+import { enPack } from '../locale/en.uts'
+
+const KEY = 'cu-locale'
+
+/** 内置可选语言（D1：只做这两档） */
+export const cuLocaleList: string[] = ['zh-Hans', 'en']
+
+/** 当前语言，取值见 cuLocaleList（或 registerLocale 注册的自定义语言） */
+export const cuLocale = ref<string>('zh-Hans')
+
+const customCodes: string[] = []
+const customPacks: UTSJSONObject[] = []
+const warnedKeys: string[] = []
+let inited = false
+
+function builtinPack(code: string): UTSJSONObject | null {
+	if (code == 'zh-Hans') {
+		return zhHansPack
+	}
+	if (code == 'en') {
+		return enPack
+	}
+	return null
+}
+
+function knownLocale(code: string): boolean {
+	if (builtinPack(code) != null) {
+		return true
+	}
+	for (let i = 0; i < customCodes.length; i++) {
+		if (customCodes[i] == code) {
+			return true
+		}
+	}
+	return false
+}
+
+/** 'zh*' → 'zh-Hans'，'en*' → 'en'，其余兜底 'zh-Hans'（不用 RegExp，全库零先例） */
+function normalize(raw: string): string {
+	const lower = raw.toLowerCase()
+	if (lower.indexOf('en') == 0) {
+		return 'en'
+	}
+	return 'zh-Hans'
+}
+
+// #ifdef APP-ANDROID || APP-IOS
+function appLanguage(): string {
+	const info = uni.getAppBaseInfo()
+	const lang = info.language
+	if (lang != null) {
+		return lang
+	}
+	return ''
+}
+// #endif
+
+function systemLanguage(): string {
+	let raw = ''
+	// #ifdef APP-ANDROID || APP-IOS
+	raw = appLanguage()
+	// #endif
+	// #ifdef WEB || MP
+	const loc = uni.getLocale()
+	if (loc != null) {
+		raw = loc
+	}
+	// #endif
+	if (raw == '') {
+		return 'zh-Hans'
+	}
+	return normalize(raw)
+}
+
+// （微信产物 common/vendor.js 的 _resolveKeyPath 逐段下钻、_getValue 逐段 key in value），
+// 而本库词条是「平铺点号键」（'shop.detailActionBar.service': '客服'），首段 'shop' 即命中不到，
+// 恒回落 key 原文。toMap() 按原始键名建 Map、不做拆分，可直取。
+// App 端原生实现本身按整键取值，不吃点号拆分，故两个分支各写一套 —— App 侧代码与改动前逐字等价，
+// 行为零变化；出问题的只可能是 Web / 小程序分支，而这两端都能出帧验证。
+// #ifdef WEB || MP
+function pickText(pack: UTSJSONObject, key: string): string | null {
+	const table = pack.toMap()
+	const v = table.get(key)
+	if (v == null) {
+		return null
+	}
+	if (typeof v == 'string') {
+		return v as string
+	}
+	return null
+}
+// #endif
+// #ifdef APP
+function pickText(pack: UTSJSONObject, key: string): string | null {
+	const v = pack.getString(key)
+	if (v != null && v != '') {
+		return v
+	}
+	return null
+}
+// #endif
+
+/** 逐 key 查找：自定义包 > 内置包；未命中返回 null */
+function lookup(code: string, key: string): string | null {
+	for (let i = 0; i < customCodes.length; i++) {
+		if (customCodes[i] == code) {
+			const v = pickText(customPacks[i], key)
+			if (v != null && v != '') {
+				return v
+			}
+		}
+	}
+	const base = builtinPack(code)
+	if (base != null) {
+		const v2 = pickText(base, key)
+		if (v2 != null && v2 != '') {
+			return v2
+		}
+	}
+	return null
+}
+
+function warnMissing(key: string): void {
+	for (let i = 0; i < warnedKeys.length; i++) {
+		if (warnedKeys[i] == key) {
+			return
+		}
+	}
+	warnedKeys.push(key)
+	console.warn('[colorui-x] 词条缺失，已回退为 key 原文：' + key)
+}
+
+/** 取当前语言文案；缺词按 当前 → zh-Hans → key 回退 */
+export function cuT(key: string): string {
+	initLocale()
+	const cur = lookup(cuLocale.value, key)
+	if (cur != null) {
+		return cur
+	}
+	if (cuLocale.value != 'zh-Hans') {
+		const fb = lookup('zh-Hans', key)
+		if (fb != null) {
+			return fb
+		}
+	}
+	warnMissing(key)
+	return key
+}
+
+/** 带单个 {name} 占位符的词条（如 '最多可选 {n} 天'）；不用 RegExp，同 cu-code 的 {s} 替换口径 */
+export function cuTf(key: string, name: string, value: string): string {
+	const s = cuT(key)
+	return s.replace('{' + name + '}', value)
+}
+
+export function cuPropText(value: string, defaultLiteral: string, key: string): string {
+	if (value != defaultLiteral) {
+		return value
+	}
+	return cuT(key)
+}
+
+/** 切换语言并持久化；未知语言码忽略（先 registerLocale 才能切过去） */
+export function cuSetLocale(code: string): void {
+	let target = code
+	if (!knownLocale(target)) {
+		target = normalize(code)
+	}
+	if (!knownLocale(target)) {
+		return
+	}
+	cuLocale.value = target
+	setStorageString(KEY, target)
+}
+
+export function registerLocale(code: string, pack: UTSJSONObject, append: boolean = false): void {
+	for (let i = 0; i < customCodes.length; i++) {
+		if (customCodes[i] == code) {
+			if (append) {
+				customCodes.push(code)
+				customPacks.push(pack)
+				return
+			}
+			customPacks[i] = pack
+			return
+		}
+	}
+	customCodes.push(code)
+	customPacks.push(pack)
+}
+
+/** App 启动时调一次（App.uvue onLaunch）；首次 cuT 也会自动调，幂等 */
+export function initLocale(): void {
+	if (inited) {
+		return
+	}
+	inited = true
+	const saved = getStorageString(KEY, '')
+	if (saved != '') {
+		cuLocale.value = knownLocale(saved) ? saved : normalize(saved)
+		return
+	}
+	cuLocale.value = systemLanguage()
+}
+
+/**
+ * 组合式入口：useLocale('upload').t('retry') → 查 'upload.retry'。
+ * 注意：t/tf 依赖实例上的 namespace，**不要解构**（`const { t } = useLocale()` 会丢 this），
+ * 组件内也推荐直接用 cuT 或本地 t 包装。
+ */
+export class CuLocaleApi {
+	namespace: string
+
+	constructor(namespace: string = '') {
+		this.namespace = namespace
+	}
+
+	key(name: string): string {
+		if (this.namespace == '') {
+			return name
+		}
+		return this.namespace + '.' + name
+	}
+
+	t(name: string): string {
+		return cuT(this.key(name))
+	}
+
+	tf(name: string, param: string, value: string): string {
+		return cuTf(this.key(name), param, value)
+	}
+
+	setLocale(code: string): void {
+		cuSetLocale(code)
+	}
+
+	currentLocale(): string {
+		return cuLocale.value
+	}
+
+	locales(): string[] {
+		return cuLocaleList
+	}
+}
+
+export function useLocale(namespace: string = ''): CuLocaleApi {
+	initLocale()
+	return new CuLocaleApi(namespace)
+}

@@ -1,0 +1,31 @@
+// 后端响应与分页契约的唯一定义处。
+// 为什么不用泛型：框架层现有 utils/*.uts 无泛型先例，官方 UTS 页给出参数 / 返回值写法但未给 Promise<T> 示例；
+// 本期按 T0-0 判定用回调式签名 + any 承载业务数据，避免写死未核实的返回类型。字段全部来自《方案》第七节。
+
+// 统一响应：code 0 成功 / 401 未登录 / 403 无权限 / 5xx 服务端错误不重试；traceId 可选，用可空字符串表达。
+export type ApiResult = {
+	code: number
+	message: string
+	data: any
+	traceId: string | null
+}
+
+// 分页响应：list 为当前页数据，total 总条数，hasMore 是否还有下一页。
+export type PageResult = {
+	list: any[]
+	total: number
+	page: number
+	pageSize: number
+	hasMore: boolean
+}
+
+// 请求参数：url 接口路径；method 请求方法；data 业务数据；header 请求头；
+// timeout 超时毫秒；auth 是否注入令牌。模拟数据由应用配置统一控制。
+export type RequestOptions = {
+	url: string
+	method: string
+	data: any
+	header: any
+	timeout: number
+	auth: boolean
+}

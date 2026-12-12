@@ -1,0 +1,276 @@
+<template>
+	<view class="cu-code" :class="rootClass" :style="[customStyle]" :hover-class="hoverClass" @tap="onTap">
+		<text class="cu-code__text">{{ displayText }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { cuPropText } from '../../store/locale.uts'
+	// 　① `uni.setStorageSync` / `getStorageSync` / `removeStorageSync` 在本仓首次使用（除本件外全仓 `.uvue` 零命中，实测 `grep -rn "StorageSync" --include=*.uvue` 计数 0）；
+	// 　　官方口径「getStorageSync 返回 any，需根据业务 as 成类型」（uni-app x 存储能力摘要），本仓写入侧固定是纯数字字符串 ⇒ 读取侧 `as string`；
+	// 　② 秒级时间戳的读取**不走 parseInt**（本仓零先例、返回类型是否可空未核实），改由 parseDigitSeconds 逐位取值，只用已在仓先例的 indexOf / substring / 四则运算；
+	// 　　回调一律显式标 `(): void`，禁 any（编译轮 77 实测：UTS 编到 kotlin 后 Any 成员访问报「找不到名称」）。
+
+	const props = defineProps({
+		// 倒计时秒数
+		seconds: { type: Number, default: 60 },
+		// 开始文字
+		startText: { type: String, default: '获取验证码' },
+		// 倒计时结束后的文字
+		changeText: { type: String, default: 'X秒重新获取' },
+		// 结束文字
+		endText: { type: String, default: '重新获取' },
+		// 是否持续运行
+		keepRunning: { type: Boolean, default: false },
+		// ⚠ keepRunning=true 时**必须**传唯一值：存储键 = uniqueKey + 固定后缀，空串会让同页多个倒计时共用一个键、
+		// 互相覆盖续跑时间戳（2026-10-27 体检 P2-6 起挂载时打一次 warn，见 onMounted）
+		// 唯一键名
+		uniqueKey: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'start', 'end'])
+
+	const displayText = ref('')
+	const running = ref(false)
+	let remainMs: number = 0
+	let endTime: number = 0
+	let timerId: number = 0
+	let lastShownSec: number = 0
+
+	const STORAGE_SUFFIX = '_$cuCodeEndTimestamp'
+	const DIGITS = '0123456789'
+
+	const TICK_INTERVAL = 200
+
+	const rootClass = computed((): string => {
+		let c = 'cu-code'
+		if (running.value) { c = c + ' cu-code--running' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 　倒计时中不可点 ⇒ 不给按下态（分支条件同 cu-button.uvue:78-80）
+	const hoverClass = computed((): string => {
+		return running.value ? '' : 'cu-code--hover'
+	})
+
+	function storageKey(): string {
+		return props.uniqueKey + STORAGE_SUFFIX
+	}
+
+	function clearTimer() {
+		if (timerId != 0) {
+			clearInterval(timerId)
+			timerId = 0
+		}
+	}
+
+	function changeEvent(text: string) {
+		displayText.value = text
+		emit('change', text)
+	}
+
+	function applyTpl(tpl: string, sec: number): string {
+		const n = sec.toString()
+		if (tpl.indexOf('{s}') != -1) { return tpl.replace('{s}', n) }
+		const lower = tpl.indexOf('x')
+		const upper = tpl.indexOf('X')
+		let at: number = lower
+		if (at == -1) { at = upper } else if (upper != -1 && upper < at) { at = upper }
+		if (at == -1) { return tpl }
+		// substring 的索引都做过 -1 与长度门，越界不触发（cu-text 短串脱敏的教训见 cu-code-input.uvue:136-141 同注）
+		return tpl.substring(0, at) + n + tpl.substring(at + 1, tpl.length)
+	}
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）；emit 载荷随显示文案一起变
+	function startLabel(): string {
+		return cuPropText(props.startText, '获取验证码', 'code.startText')
+	}
+
+	function endLabel(): string {
+		return cuPropText(props.endText, '重新获取', 'code.endText')
+	}
+
+	function changeLabel(sec: number): string {
+		return applyTpl(cuPropText(props.changeText, 'X秒重新获取', 'code.changeText'), sec)
+	}
+
+	function effectiveSeconds(): number {
+		if (props.seconds > 0) { return props.seconds }
+		cuWarn('[cu-code] seconds 传入 ' + props.seconds.toString() + ' 不是正数，按默认值 60 处理')
+		return 60
+	}
+
+	// 存储三条边界：容量满 / 权限异常 / 脏数据都不应中断倒计时初始化。
+	// 读失败返回空串，parseDigitSeconds 自然走「无历史」；写 / 删失败只记日志，不改运行状态。
+	function readStorage(key: string): string {
+		try {
+			return uni.getStorageSync(key) as string
+		} catch (e) {
+			cuWarn('[cu-code] 读取续跑时间戳失败，按无历史处理')
+			return ''
+		}
+	}
+
+	function writeStorage(key: string, value: string): void {
+		try {
+			uni.setStorageSync(key, value)
+		} catch (e) {
+			cuWarn('[cu-code] 写入续跑时间戳失败')
+		}
+	}
+
+	function removeStorage(key: string): void {
+		try {
+			uni.removeStorageSync(key)
+		} catch (e) {
+			cuWarn('[cu-code] 清理续跑时间戳失败')
+		}
+	}
+
+	function saveEndTime() {
+		if (!props.keepRunning || !running.value) { return }
+		const endSecond = Math.floor(endTime / 1000)
+		writeStorage(storageKey(), '' + endSecond)
+	}
+
+	// 纯数字逐位取值：非纯数字（含空串、陈旧脏值）一律按 0 处理 = 没有可续的倒计时。
+	// 不用 parseInt：本仓对 parseInt 零先例、其返回类型是否可空未核实 ⇒ 只用已在仓先例用过的 indexOf / substring / 四则运算
+	function parseDigitSeconds(s: string): number {
+		if (s.length == 0) { return 0 }
+		let n: number = 0
+		for (let i = 0; i < s.length; i++) {
+			const d = DIGITS.indexOf(s.substring(i, i + 1))
+			if (d == -1) { return 0 }
+			n = n * 10 + d
+		}
+		return n
+	}
+
+	function readStoredEndSecond(): number {
+		const s: string = readStorage(storageKey())
+		return parseDigitSeconds(s)
+	}
+
+	// 每个 tick 用时间戳差值取剩余量（卡面硬约束：不许用累加计数器）；显示秒数按整秒去重 ⇒ @change 仍是每秒一次
+	function tick() {
+		const remain = endTime - Date.now()
+		if (remain <= 0) {
+			clearTimer()
+			running.value = false
+			remainMs = effectiveSeconds() * 1000
+			lastShownSec = 0
+			changeEvent(endLabel())
+			emit('end')
+			return
+		}
+		const sec = Math.ceil(remain / 1000)
+		if (sec == lastShownSec) { return }
+		lastShownSec = sec
+		remainMs = remain
+		changeEvent(changeLabel(sec))
+	}
+
+	// remainMs 由调用方置好：@tap 路径给整段秒数，续跑路径给「存储结束戳 - 现在」的真实差值
+	function start() {
+		if (remainMs <= 0) { remainMs = effectiveSeconds() * 1000 }
+		clearTimer()
+		emit('start')
+		running.value = true
+		endTime = Date.now() + remainMs
+		const sec = Math.ceil(remainMs / 1000)
+		lastShownSec = sec
+		changeEvent(changeLabel(sec))
+		saveEndTime()
+		timerId = setInterval((): void => { tick() }, TICK_INTERVAL)
+	}
+
+	function onTap() {
+		if (running.value) { return }
+		remainMs = effectiveSeconds() * 1000
+		start()
+	}
+
+	function checkKeepRunning() {
+		const lastTs = readStoredEndSecond()
+		if (lastTs <= 0) {
+			changeEvent(startLabel())
+			return
+		}
+		const nowTs = Math.floor(Date.now() / 1000)
+		if (props.keepRunning && lastTs > nowTs) {
+			remainMs = (lastTs - nowTs) * 1000
+			removeStorage(storageKey())
+			start()
+		} else {
+			changeEvent(startLabel())
+		}
+	}
+
+	// 本仓唯一时间基准是 endTime ⇒ 运行中按新秒数重排 endTime；静止时不必动（下一次 start 自会读 effectiveSeconds）
+	// immediate 语义由本件挂载流程承担（onMounted → checkKeepRunning → changeEvent(startText)），不用未实测的 watch 选项对象（同 cu-code-input.uvue:44 的取舍）
+	watch((): number => props.seconds, (n: number) => {
+		if (!running.value) { return }
+		remainMs = effectiveSeconds() * 1000
+		endTime = Date.now() + remainMs
+		lastShownSec = 0
+		saveEndTime()
+	})
+
+	// 　注册 = :183（start() 末尾的 `timerId = setInterval((): void => { tick() }, TICK_INTERVAL)`）；
+	// keepRunning 且 uniqueKey 为空 ⇒ 同页多个实例共用一个存储键，续跑时间戳会互相覆盖（体检 P2-6）。
+	function warnSharedKey(): void {
+		if (props.keepRunning && props.uniqueKey == '') {
+			cuWarn('[cu-code] keepRunning=true 但 uniqueKey 为空：同页多个倒计时会共用存储键，请为每个实例传唯一 uniqueKey')
+		}
+	}
+
+	onMounted((): void => { warnSharedKey(); checkKeepRunning() })
+	onUnmounted((): void => { saveEndTime(); clearTimer() })
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-code {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		border-radius: $cu-radius-base;
+		/* 默认（可点）档底色：$cu-color-blue 是本仓指定品牌主色、组件默认态取此值（theme/token.scss 该条注释原文） */
+		background-color: $cu-color-blue;
+	}
+
+	.cu-code--running {
+		background-color: $cu-color-grey;
+	}
+
+	/* 按下态：hover-class 只在可点档挂上（分支见 hoverClass）；0.85 沿用 cu-button.uvue 的 --hover 本仓自定值，与禁用态拉开区分度，不引新色值 */
+	.cu-code--hover {
+		opacity: 0.85;
+	}
+
+	/* 文字：色与字号必须落在这里，不能指望根节点继承（限制说明第 24 条：view 上挂 color 既不生效也不继承） */
+	.cu-code__text {
+		font-size: $cu-font-size-base;
+		color: $cu-color-white;
+		flex-shrink: 1;
+	}
+</style>

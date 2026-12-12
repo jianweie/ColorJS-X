@@ -1,0 +1,117 @@
+<template>
+	<view class="cu-tabbar-item" :class="rootClass" :style="customStyle" @tap="onClick">
+		<view class="cu-tabbar-item__icon">
+			<cu-icon v-if="icon != '' && iconColorStr != ''" :name="icon" size="20px" :color="iconColorStr"></cu-icon>
+			<cu-icon v-else-if="icon != ''" :name="icon" size="20px"></cu-icon>
+			<template v-else>
+				<slot v-if="isActive" name="active-icon" />
+				<slot v-else name="inactive-icon" />
+			</template>
+		</view>
+		<slot name="text">
+			<text class="cu-tabbar-item__text" :class="textClass" :style="textStyleStr">{{ text }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// badge/dot/badgeStyle 三条声明未消费：徽标视觉归 cu-badge（A1 批次，跨批禁止引用与复制实现）→ 未做项，报告已登。
+	// 点击时把 name 交给容器，由容器按「非激活才发」规则 emit('change', name)（契约见 cu-tabbar 头注释）。
+	// parentData 三键仍走显式 prop 下发，本件不因这条通道改引隐式状态。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 角标内容
+		badge: { type: String, default: '' },
+		// 是否显示角标圆点
+		dot: { type: Boolean, default: false },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 角标样式对象
+		badgeStyle: { type: String, default: 'top: 6px;right:2px;' },
+		// 父级值
+		parentValue: { type: String, default: '' },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+	// 父件回调：独立使用本件时无人 provide，必须判空后再调（同 cu-checkbox:71-81 口径）
+	const parentChange = inject('cu-tabbar-change') as ((name: string) => void) | null
+
+	const isActive = computed((): boolean => {
+		return props.name != '' && props.name == props.parentValue
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-tabbar-item'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const iconColorStr = computed((): string => {
+		if (isActive.value) { return props.activeColor }
+		return props.inactiveColor
+	})
+
+	const textClass = computed((): string => {
+		if (isActive.value) { return ' cu-tabbar-item__text--active' }
+		return ''
+	})
+
+	const textStyleStr = computed((): string => {
+		if (isActive.value && props.activeColor != '') { return 'color:' + props.activeColor + ';' }
+		if (!isActive.value && props.inactiveColor != '') { return 'color:' + props.inactiveColor + ';' }
+		return ''
+	})
+
+	function onClick() {
+		emit('click', props.name)
+		if (parentChange != null) { parentChange(props.name) }
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-tabbar-item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		flex-shrink: 0;
+	}
+
+	.cu-tabbar-item__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.cu-tabbar-item__text {
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-tabbar-item__text--active {
+		color: $cu-color-blue;
+	}
+</style>

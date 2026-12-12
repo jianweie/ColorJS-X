@@ -1,0 +1,201 @@
+<template>
+	<view class="cu-textarea" :class="rootClass" :style="[customStyle, rootStyle]">
+		<textarea
+			class="cu-textarea__field"
+			:style="fieldStyle"
+			v-model="innerValue"
+			:disabled="disabled"
+			:maxlength="maxlength"
+			:placeholder="placeholder"
+			@focus="onFocus"
+			@blur="onBlur"
+			@confirm="onConfirm"
+			@linechange="onLineChange"
+			@keyboardheightchange="onKeyboardHeightChange"
+		></textarea>
+		<text v-if="count" class="cu-textarea__count">{{ innerValue.length }}/{{ maxlength }}</text>
+		<view v-if="border == 'bottom'" class="cu-textarea__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 本仓 2026-10-27 起按 builtin-dts 的 UniTextareaLineChangeEvent / UniInputKeyboardHeightChangeEvent 绑定并派发
+	// （此前记「无事件名实测依据 ⇒ 永不触发」，该判断已作废）
+
+	const props = defineProps({
+		// 当前值
+		value: { type: String, default: '' },
+		// 占位提示文字
+		placeholder: { type: String, default: '' },
+		// 占位文字类名
+		placeholderClass: { type: String, default: 'input-placeholder' },
+		// 占位文字样式
+		placeholderStyle: { type: String, default: 'color: #c0c4cc' },
+		// 高度
+		height: { type: Number, default: 70 },
+		// 确认按钮类型
+		confirmType: { type: String, default: 'done' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 数量
+		count: { type: Boolean, default: false },
+		// 是否聚焦
+		focus: { type: Boolean, default: false },
+		// 是否自动高度
+		autoHeight: { type: Boolean, default: false },
+		// 是否固定定位
+		fixed: { type: Boolean, default: false },
+		// 光标与键盘间距
+		cursorSpacing: { type: Number, default: 0 },
+		// 光标位置
+		cursor: { type: String, default: '' },
+		// 是否显示确认栏
+		showConfirmBar: { type: Boolean, default: true },
+		// 选中开始位置
+		selectionStart: { type: Number, default: -1 },
+		// 选中结束位置
+		selectionEnd: { type: Number, default: -1 },
+		// 键盘弹起时是否上推页面
+		adjustPosition: { type: Boolean, default: true },
+		// 是否禁用默认内边距
+		disableDefaultPadding: { type: Boolean, default: false },
+		// 是否保持键盘
+		holdKeyboard: { type: Boolean, default: false },
+		// 最大长度
+		maxlength: { type: Number, default: 140 },
+		// 是否显示边框
+		border: { type: String, default: 'surround' },
+		// 格式化函数
+		formatter: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否忽略输入法合成事件
+		ignoreCompositionEvent: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['input', 'change', 'blur', 'focus', 'confirm', 'linechange', 'keyboardheightchange'])
+
+	const innerValue = ref(props.value)
+
+	watch((): string => props.value, (n: string) => {
+		if (n != innerValue.value) { innerValue.value = n }
+	})
+
+	watch((): string => innerValue.value, (n: string) => {
+		if (n == props.value) { return }
+		emit('input', n)
+		emit('change', n)
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-textarea'
+		if (props.border == 'surround') { c = c + ' cu-textarea--border cu-textarea--radius' }
+		if (props.border == 'bottom') { c = c + ' cu-textarea--border-bottom cu-textarea--no-radius' }
+		if (props.disabled) { c = c + ' cu-textarea--disabled' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		return ''
+	})
+
+	const fieldStyle = computed((): string => {
+		return 'height:' + (props.height * 2).toString() + 'rpx;'
+	})
+
+	function onFocus() {
+		emit('focus')
+	}
+
+	function onBlur() {
+		emit('blur', innerValue.value)
+	}
+
+	function onConfirm() {
+		emit('confirm', innerValue.value)
+	}
+
+	// 类型取 builtin-dts native/UniTextareaLineChangeEvent.d.ts
+	function onLineChange(e: UniTextareaLineChangeEvent) {
+		const payload: UTSJSONObject = { lineCount: e.detail.lineCount, heightRpx: e.detail.heightRpx, height: e.detail.height }
+		emit('linechange', payload)
+	}
+
+	function onKeyboardHeightChange(e: UniInputKeyboardHeightChangeEvent) {
+		const payload: UTSJSONObject = { height: e.detail.height, duration: e.detail.duration }
+		emit('keyboardheightchange', payload)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-textarea {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		flex: 1;
+		flex-shrink: 1;
+		border-radius: $cu-radius-base;
+		background-color: $cu-bg-surface;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+	}
+
+	.cu-textarea--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-border-base;
+	}
+
+	/* bottom 档：单边 border 在 Android 会被补画四边 ⇒ 根转列向 + 真实 1px 节点（模板末项） */
+	.cu-textarea--border-bottom {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.cu-textarea--radius {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-textarea--no-radius {
+		border-radius: $cu-radius-none;
+	}
+
+	.cu-textarea--disabled {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-textarea__field {
+		flex-shrink: 1;
+		width: 100%;
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-textarea__count {
+		align-self: flex-end;
+		font-size: $cu-font-size-sm;
+		color: $cu-text-placeholder;
+		background-color: $cu-bg-surface;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-textarea__line {
+		height: 1px;
+		background-color: $cu-border-base;
+		flex-shrink: 0;
+	}
+</style>

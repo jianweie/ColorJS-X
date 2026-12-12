@@ -1,0 +1,409 @@
+<template>
+	<view class="cu-steps-item" :class="rootClass" :style="customStyle">
+		<view class="cu-steps-item__axis" :class="axisClass">
+			<view class="cu-steps-item__line" :class="lineBeforeClass" :style="lineBeforeStyle"></view>
+			<view class="cu-steps-item__wrapper">
+				<slot name="icon">
+					<view v-if="dot" class="cu-steps-item__dot" :class="dotClass" :style="dotStyle"></view>
+					<cu-icon v-else-if="hasIcon" :name="iconName" :size="iconSizeRpx" :color="iconColor"></cu-icon>
+					<view v-else class="cu-steps-item__marker" :class="markerClass" :style="markerStyle">
+						<text v-if="showIndex" class="cu-steps-item__text" :class="textClass" :style="textStyle">{{ index + 1 }}</text>
+						<text v-else class="cu-steps-item__state" :class="stateClass" :style="stateIconStyle">{{ stateGlyph }}</text>
+					</view>
+				</slot>
+			</view>
+			<view class="cu-steps-item__line" :class="lineAfterClass" :style="lineAfterStyle"></view>
+		</view>
+		<view class="cu-steps-item__content" :class="contentClass">
+			<text class="cu-steps-item__title" :class="titleClass">{{ title }}</text>
+			<slot name="desc">
+				<text class="cu-steps-item__desc">{{ desc }}</text>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 其余 9 条（direction / current / activeColor / inactiveColor / activeIcon / inactiveIcon / dot / index / total）= 父子协议新增，
+	//　 本仓不写 position:absolute / 不调 $uGetRect，改为**每段一条真实 <view>**（marker 左右各一段，flex-grow:1 自动填满），
+	//　 思路同 theme/base.css 的 .cu-hairline-* 与 components/cu-cell/cu-cell.uvue:27 的 .cu-cell__line。伪元素在 `<style>` 里本就是禁用项，故不涉及。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 标题文字
+		title: { type: String, default: '' },
+		// 描述文字
+		desc: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: Number, default: 17 },
+		// 错误信息
+		error: { type: Boolean, default: false },
+		// 方向
+		direction: { type: String, default: 'row' },
+		// 当前索引
+		current: { type: Number, default: 0 },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 激活态图标
+		activeIcon: { type: String, default: '' },
+		// 未激活态图标
+		inactiveIcon: { type: String, default: '' },
+		// 是否显示角标圆点
+		dot: { type: Boolean, default: false },
+		// 索引
+		index: { type: Number, default: 0 },
+		// total = 0 表示页面未传 ⇒ 不做首尾裁剪，每段连接线都会画（报告已列为需真机/页面核验项）
+		// 总数
+		total: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	// 再 current==index → process，current>index → finish，否则 wait。
+	const status = computed((): string => {
+		if (props.error) { return 'error' }
+		if (props.current == props.index) { return 'process' }
+		if (props.current > props.index) { return 'finish' }
+		return 'wait'
+	})
+
+	const isFirst = computed((): boolean => { return props.index == 0 })
+	const isLast = computed((): boolean => { return props.total > 0 && props.index == props.total - 1 })
+
+	const hasIcon = computed((): boolean => { return props.activeIcon != '' || props.inactiveIcon != '' })
+	const showIndex = computed((): boolean => { return status.value == 'process' || status.value == 'wait' })
+
+	const rootClass = computed((): string => {
+		let c = ''
+		if (props.direction == 'column') { c = c + ' cu-steps-item--column' } else { c = c + ' cu-steps-item--row' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const axisClass = computed((): string => {
+		if (props.direction == 'column') { return ' cu-steps-item__axis--column' }
+		return ' cu-steps-item__axis--row'
+	})
+
+	const lineBeforeClass = computed((): string => {
+		let c = ''
+		if (props.direction == 'column') { c = c + ' cu-steps-item__line--v-before' } else { c = c + ' cu-steps-item__line--row' }
+		if (isFirst.value) { return c + ' cu-steps-item__line--hide' }
+		if (props.error) { return c + ' cu-steps-item__line--error' }
+		if (props.index <= props.current) { return c + ' cu-steps-item__line--active' }
+		return c + ' cu-steps-item__line--inactive'
+	})
+
+	const lineAfterClass = computed((): string => {
+		let c = ''
+		if (props.direction == 'column') { c = c + ' cu-steps-item__line--v-after' } else { c = c + ' cu-steps-item__line--row' }
+		if (isLast.value) { return c + ' cu-steps-item__line--hide' }
+		if (props.index < props.current) { return c + ' cu-steps-item__line--active' }
+		return c + ' cu-steps-item__line--inactive'
+	})
+
+	const lineBeforeStyle = computed((): string => {
+		if (isFirst.value || props.error) { return '' }
+		if (props.index <= props.current) { return props.activeColor != '' ? 'background-color:' + props.activeColor + ';' : '' }
+		return props.inactiveColor != '' ? 'background-color:' + props.inactiveColor + ';' : ''
+	})
+
+	const lineAfterStyle = computed((): string => {
+		if (isLast.value) { return '' }
+		if (props.index < props.current) { return props.activeColor != '' ? 'background-color:' + props.activeColor + ';' : '' }
+		return props.inactiveColor != '' ? 'background-color:' + props.inactiveColor + ';' : ''
+	})
+
+	const markerClass = computed((): string => { return ' cu-steps-item__marker--' + status.value })
+
+	const markerStyle = computed((): string => {
+		if (status.value == 'process') { return props.activeColor != '' ? 'background-color:' + props.activeColor + ';' : '' }
+		if (status.value == 'finish') { return props.activeColor != '' ? 'border-color:' + props.activeColor + ';' : '' }
+		if (status.value == 'wait') { return props.inactiveColor != '' ? 'border-color:' + props.inactiveColor + ';' : '' }
+		return ''
+	})
+
+	const dotClass = computed((): string => { return ' cu-steps-item__dot--' + status.value })
+
+	const dotStyle = computed((): string => {
+		if (status.value == 'error') { return '' }
+		if (status.value == 'wait') { return props.inactiveColor != '' ? 'background-color:' + props.inactiveColor + ';' : '' }
+		return props.activeColor != '' ? 'background-color:' + props.activeColor + ';' : ''
+	})
+
+	const textClass = computed((): string => {
+		if (props.index == props.current) { return ' cu-steps-item__text--current' }
+		return ' cu-steps-item__text--wait'
+	})
+
+	const textStyle = computed((): string => {
+		if (props.index == props.current) { return '' }
+		return props.inactiveColor != '' ? 'color:' + props.inactiveColor + ';' : ''
+	})
+
+	const iconName = computed((): string => { return props.index <= props.current ? props.activeIcon : props.inactiveIcon })
+
+	const iconColor = computed((): string => { return props.index <= props.current ? props.activeColor : props.inactiveColor })
+
+	const iconSizeRpx = computed((): string => { return (props.iconSize * 2) + 'rpx' })
+
+	//   ⇒ 40rpx 圆环内什么都不画，两态只剩「环是蓝的还是红的」一档差异，色弱与浅底场景无退路（同 cu-collapse-item 的箭头）。
+	//   （上半屏 `_shots/w2i/state-glyph.png` 的 A1…C2，下半屏 `_shots/w2i/state-glyph--bottom.png` 的 C3…E2）
+	//   ⇒ 取同族等粗的 ✓(U+2713) 与 ✕(U+2715)；不用 ✖(U+2716，笔画明显重于勾)、不用 ×(U+00D7，数学乘号只占中线半格、偏小)。
+	//   原「不得发明别的 cuIcon-* 名字」的约束针对的是图标名单，与「改用字符」这条画法无关，随本次改写一并撤下。
+	const stateGlyph = computed((): string => {
+		if (status.value == 'error') { return '✕' }
+		return '✓'
+	})
+
+	// 两态默认色与圆环同档（finish 蓝 / error 红，见样式段 __marker--finish / --error），用户色只走 activeColor 内联通道
+	const stateClass = computed((): string => {
+		if (status.value == 'error') { return ' cu-steps-item__state--error' }
+		return ''
+	})
+
+	const stateIconStyle = computed((): string => {
+		if (status.value == 'error') { return '' }
+		return props.activeColor != '' ? 'color:' + props.activeColor + ';' : ''
+	})
+
+	const contentClass = computed((): string => {
+		if (props.direction == 'column') { return ' cu-steps-item__content--column' }
+		return ' cu-steps-item__content--row'
+	})
+
+	const titleClass = computed((): string => {
+		if (props.current == props.index) { return ' cu-steps-item__title--active' }
+		return ''
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-steps-item {
+		display: flex;
+	}
+
+	.cu-steps-item--row {
+		flex-direction: column;
+		align-items: center;
+		flex: 1;
+	}
+
+	.cu-steps-item--column {
+		flex-direction: row;
+		align-items: stretch;
+		justify-content: flex-start;
+		width: 100%;
+		padding-bottom: $cu-space-xs;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	/* ============ 轴线（承载「左段 + marker + 右段」三段） ============ */
+	.cu-steps-item__axis {
+		display: flex;
+		align-items: center;
+	}
+
+	.cu-steps-item__axis--row {
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.cu-steps-item__axis--column {
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-start;
+		width: 40rpx;
+		align-self: stretch;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.cu-steps-item__line {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-steps-item__line--row {
+		flex-grow: 1;
+		flex-shrink: 1;
+		height: 1px;
+	}
+
+	.cu-steps-item__line--v-before {
+		flex-grow: 0;
+		flex-shrink: 0;
+		width: 1px;
+		height: 12rpx;
+	}
+
+	/* 竖向后段：吃掉剩余项高，与下一项的前段相接 ⇒ 不需要绝对定位也连续 */
+	.cu-steps-item__line--v-after {
+		flex-grow: 1;
+		flex-shrink: 1;
+		width: 1px;
+	}
+
+	/* 状态色（源码顺序在尺寸档之后，同特异性由顺序定胜负） */
+	.cu-steps-item__line--inactive {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-steps-item__line--active {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-steps-item__line--error {
+		background-color: $cu-color-red;
+	}
+
+	.cu-steps-item__line--hide {
+		background-color: transparent;
+	}
+
+	.cu-steps-item__wrapper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 40rpx;
+		height: 40rpx;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.cu-steps-item__marker {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 40rpx;
+		height: 40rpx;
+		border-width: 1px;
+		border-style: solid;
+		border-color: $cu-color-grey;
+		border-radius: $cu-radius-circle;
+		background-color: transparent;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.cu-steps-item__marker--wait {
+		border-color: $cu-color-grey;
+		background-color: transparent;
+	}
+
+	.cu-steps-item__marker--finish {
+		border-color: $cu-color-blue;
+		background-color: transparent;
+	}
+
+	.cu-steps-item__marker--process {
+		border-color: transparent;
+		background-color: $cu-color-blue;
+	}
+
+	.cu-steps-item__marker--error {
+		border-color: $cu-color-red;
+		background-color: transparent;
+	}
+
+	/* ---- 完成 / 失败两态的字符标记（成因与选型见脚本段 stateGlyph 注）----
+	   字号 24rpx = 改前模板里传给 cu-icon 的 size 口径；行高收 1 是为了让字形在 40rpx 圆环里居中，
+	   不写行高时 App 端默认行高 = 字号 + 4rpx（同 cu-link 的换算），环内会偏下。 */
+	.cu-steps-item__state {
+		font-size: 24rpx;
+		line-height: 1;
+		color: $cu-color-blue;
+	}
+
+	.cu-steps-item__state--error {
+		color: $cu-color-red;
+	}
+
+	.cu-steps-item__dot {
+		width: 20rpx;
+		height: 20rpx;
+		border-radius: $cu-radius-circle;
+		background-color: $cu-color-grey;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.cu-steps-item__dot--wait {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-steps-item__dot--finish {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-steps-item__dot--process {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-steps-item__dot--error {
+		background-color: $cu-color-red;
+	}
+
+	.cu-steps-item__text {
+		font-size: $cu-font-size-xs;
+		line-height: $cu-font-size-xs;
+		text-align: center;
+		color: $cu-color-grey;
+	}
+
+	.cu-steps-item__text--current {
+		color: $cu-color-white;
+	}
+
+	.cu-steps-item__text--wait {
+		color: $cu-color-grey;
+	}
+
+	.cu-steps-item__content {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* 横向：:290-293 居中列 + contentStyle :152 的 margin-top 6px（dot 档 2px 无档位 → 合档，报告已记） */
+	.cu-steps-item__content--row {
+		align-items: center;
+		margin-top: $cu-space-xs;
+	}
+
+	/* 竖向：:295-298 margin-left:6px + :286-289 flex:1（吃掉 marker 列右侧剩余宽度） */
+	.cu-steps-item__content--column {
+		flex-grow: 1;
+		flex-shrink: 1;
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-steps-item__title {
+		font-size: $cu-font-size-sm;
+		color: $cu-text-on-light;
+		text-align: center;
+	}
+
+	.cu-steps-item__title--active {
+		font-size: $cu-font-size-base;
+		color: $cu-text-main;
+	}
+
+	.cu-steps-item__desc {
+		font-size: $cu-font-size-sm;
+		color: $cu-color-grey;
+		text-align: center;
+	}
+</style>

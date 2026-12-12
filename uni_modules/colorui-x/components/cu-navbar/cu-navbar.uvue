@@ -1,0 +1,209 @@
+<template>
+	<view class="cu-navbar" :class="rootClass" :style="customStyle">
+		<view v-if="fixed && placeholder" class="cu-navbar__placeholder">
+			<view v-if="safeAreaInsetTop" :style="statusBarStyle"></view>
+			<view :style="heightStyle"></view>
+		</view>
+		<view :class="wrapClass">
+			<view v-if="safeAreaInsetTop" class="cu-navbar__status" :style="statusBarStyle"></view>
+			<view class="cu-navbar__content" :style="contentStyle">
+				<view class="cu-navbar__left" @tap="onLeftClick">
+					<slot name="left">
+						<cu-icon v-if="leftIcon != ''" :name="leftIcon" :size="leftIconSizeText" :color="leftIconColor"></cu-icon>
+						<text v-if="leftText != ''" class="cu-navbar__left-text" :style="leftIconColorStyle">{{ leftText }}</text>
+					</slot>
+				</view>
+				<view class="cu-navbar__center">
+					<slot name="center">
+						<text class="cu-navbar__title" :style="titleStyleStr">{{ title }}</text>
+					</slot>
+				</view>
+				<view v-if="rightIcon != '' || rightText != ''" class="cu-navbar__right" @tap="onRightClick">
+					<slot name="right">
+						<cu-icon v-if="rightIcon != ''" :name="rightIcon" size="20px"></cu-icon>
+						<text v-if="rightText != ''" class="cu-navbar__right-text">{{ rightText }}</text>
+					</slot>
+				</view>
+			</view>
+			<view v-if="border" class="cu-navbar__line"></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 是否适配顶部安全区
+		safeAreaInsetTop: { type: Boolean, default: true },
+		// 占位提示文字
+		placeholder: { type: Boolean, default: false },
+		// 是否固定定位
+		fixed: { type: Boolean, default: true },
+		// 是否显示边框
+		border: { type: Boolean, default: false },
+		// 左侧图标
+		leftIcon: { type: String, default: 'cuIcon-back' },
+		// 左侧文字
+		leftText: { type: String, default: '' },
+		// 右侧文字
+		rightText: { type: String, default: '' },
+		// 右侧图标
+		rightIcon: { type: String, default: '' },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '#ffffff' },
+		// 标题宽度
+		titleWidth: { type: String, default: '400rpx' },
+		// 高度
+		height: { type: String, default: '44px' },
+		// 左侧图标尺寸
+		leftIconSize: { type: Number, default: 20 },
+		// 左侧图标颜色
+		leftIconColor: { type: String, default: '#303133' },
+		// 是否自动返回
+		autoBack: { type: Boolean, default: false },
+		// 标题样式
+		titleStyle: { type: String, default: '' },
+		// 状态栏高度
+		statusBarHeight: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['leftClick', 'rightClick'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-navbar'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const wrapClass = computed((): string => {
+		if (props.fixed) { return 'cu-navbar--fixed' }
+		return ''
+	})
+
+	const heightStyle = computed((): string => {
+		return 'height:' + props.height + ';'
+	})
+
+	// 状态栏占高块：高度为 px 数值（系统真实像素口径，随 statusBarHeight prop 传入）+ 同底色
+	const statusBarStyle = computed((): string => {
+		return 'height:' + props.statusBarHeight + 'px;background-color:' + props.bgColor + ';'
+	})
+
+	const contentStyle = computed((): string => {
+		return heightStyle.value + 'background-color:' + props.bgColor + ';'
+	})
+
+	// cu-icon 契约 size 为 String（cu-icon.uvue:15-19，直接拼进 font-size），故数字 prop 补 px
+	const leftIconSizeText = computed((): string => {
+		return '' + props.leftIconSize + 'px'
+	})
+
+	const leftIconColorStyle = computed((): string => {
+		return 'color:' + props.leftIconColor + ';'
+	})
+
+	const titleStyleStr = computed((): string => {
+		return 'width:' + props.titleWidth + ';' + props.titleStyle
+	})
+
+	function onLeftClick() {
+		emit('leftClick')
+		if (props.autoBack) {
+			uni.navigateBack({ fail: () => { cuWarn('[cu-navbar] navigateBack 失败（可能已在栈底）') } })
+		}
+	}
+
+	function onRightClick() {
+		emit('rightClick')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* ============ 根 ============ */
+	.cu-navbar {
+		display: flex;
+		flex-direction: column;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-navbar__placeholder {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.cu-navbar--fixed {
+		position: fixed;
+		left: 0;
+		right: 0;
+		top: 0;
+		width: 100%;
+		z-index: $cu-z-navbar;
+	}
+
+	.cu-navbar__status {
+		display: flex;
+		flex-direction: row;
+		flex-shrink: 0;
+		width: 100%;
+	}
+
+	.cu-navbar__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+	}
+
+	.cu-navbar__left,
+	.cu-navbar__right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		flex-shrink: 0;
+	}
+
+	.cu-navbar__left-text,
+	.cu-navbar__right-text {
+		margin-left: $cu-space-xs;
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+
+	.cu-navbar__center {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		flex: 1;
+	}
+
+	.cu-navbar__title {
+		text-align: center;
+		font-size: $cu-font-size-lg;
+		color: $cu-text-main;
+		flex-shrink: 1;
+	}
+
+	.cu-navbar__line {
+		height: 1px;
+		background-color: $cu-border-light;
+	}
+</style>

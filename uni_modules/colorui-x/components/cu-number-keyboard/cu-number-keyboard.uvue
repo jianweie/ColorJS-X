@@ -1,0 +1,167 @@
+<template>
+	<view class="cu-number-keyboard" :class="rootClass" :style="customStyle">
+		<view class="cu-number-keyboard__grid">
+			<template v-for="(item, idx) in keyList" :key="idx">
+				<view v-if="item.blank" class="cu-number-keyboard__key cu-number-keyboard__key--blank"></view>
+				<view v-else-if="item.val == 'BACK'" class="cu-number-keyboard__key cu-number-keyboard__key--func"
+					hover-class="cu-number-keyboard__key--hover" :hover-stay-time="150"
+					@tap.stop="onBackspaceTap" @longpress="onBackspaceLongPress" @touchend="onBackspaceStop" @touchcancel="onBackspaceStop">
+					<text class="cu-number-keyboard__text">←</text>
+				</view>
+				<view v-else class="cu-number-keyboard__key"
+					hover-class="cu-number-keyboard__key--hover" :hover-stay-time="150"
+					@tap.stop="onKeyTap(item.val)">
+					<text class="cu-number-keyboard__text">{{ item.val }}</text>
+				</view>
+			</template>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// cu-number-keyboard —— 纯展示数字键盘（自身不持有输入值，只向上 emit）
+	const props = defineProps({
+		// 模式
+		mode: { type: String, default: 'number' },
+		// 是否禁用圆点
+		dotDisabled: { type: Boolean, default: false },
+		// 是否随机
+		random: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'backspace'])
+
+	// —— 纯工具函数先于 computed（UTS 无函数提升）
+	function shuffle(arr: Array<number>): Array<number> {
+		const a: Array<number> = arr.slice()
+		for (let i = a.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1))
+			const t = a[i]
+			a[i] = a[j]
+			a[j] = t
+		}
+		return a
+	}
+
+	// 键位布局：4 列等宽网格，退格恒排在数字段与 0 之后；总数不足 4 的倍数时在其后补空白占位
+	const keyList = computed((): Array<UTSJSONObject> => {
+		let nums: Array<number> = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+		if (props.random) { nums = shuffle(nums) }
+		let special = ''
+		if (props.mode == 'card') { special = 'X' }
+		else if (!props.dotDisabled) { special = '.' }
+		const arr: Array<UTSJSONObject> = []
+		for (let i = 0; i < nums.length; i++) {
+			arr.push({ val: nums[i], blank: false })
+		}
+		if (special != '') { arr.push({ val: special, blank: false }) }
+		arr.push({ val: 0, blank: false })
+		arr.push({ val: 'BACK', blank: false })
+		while (arr.length % 4 != 0) { arr.push({ val: '', blank: true }) }
+		return arr
+	})
+
+	// 根类名：本件根无修饰档，只承载 customClass（同 cu-picker.uvue:137-141 的极简形态）
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// 点击数字 / 符号键：number 模式且非点非 X 时转 Number 载荷（G-W-T W1），其余原样回传字符串
+	function onKeyTap(val: any | null): void {
+		if (props.mode == 'number' && val != '.' && val != 'X') {
+			const n = parseInt('' + val)
+			if (isNaN(n)) { emit('change', val as string) } else { emit('change', n) }
+		} else {
+			emit('change', val as string)
+		}
+	}
+
+	// 退格短按：一次 backspace
+	// 声明顺序即调用顺序（UTS 无函数提升）：stopRepeat → repeatBackspace → 三个事件口
+	let timerId: number = 0
+	function stopRepeat(): void {
+		if (timerId != 0) {
+			clearTimeout(timerId)
+			timerId = 0
+		}
+	}
+	function repeatBackspace(): void {
+		timerId = setTimeout((): void => {
+			emit('backspace')
+			repeatBackspace()
+		}, 250)
+	}
+	function onBackspaceTap(): void {
+		stopRepeat()
+		emit('backspace')
+	}
+	function onBackspaceLongPress(): void {
+		stopRepeat()
+		timerId = setTimeout((): void => {
+			emit('backspace')
+			repeatBackspace()
+		}, 600)
+	}
+	function onBackspaceStop(): void {
+		stopRepeat()
+	}
+
+	onUnmounted((): void => {
+		stopRepeat()
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-number-keyboard {
+		display: flex;
+		flex-direction: column;
+		padding-bottom: env(safe-area-inset-bottom);
+		background-color: $cu-bg-page;
+	}
+
+	.cu-number-keyboard__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.cu-number-keyboard__key {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 25%;
+		height: 110rpx;
+		background-color: $cu-bg-surface;
+	}
+
+	/* 空白占位键：不可点 */
+	.cu-number-keyboard__key--blank {
+		background-color: transparent;
+	}
+
+	.cu-number-keyboard__key--func {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-number-keyboard__key--hover {
+		background-color: $cu-bg-control;
+	}
+
+	.cu-number-keyboard__text {
+		font-size: $cu-font-size-xl;
+		color: $cu-text-main;
+	}
+</style>

@@ -1,0 +1,30 @@
+// 组件日志的唯一出口（体检 P3-3）：组件内不再直接 console.warn，统一走这里。
+//  · cuWarn(msg)：真问题（非法 props、平台 API 失败、取不到节点）。默认打；同一文案全局只打一次（同页多实例不再刷屏）。
+//  · cuDebug(msg)：排障用过程日志。默认不打，setDebug(true) 打开。
+//  · setLogEnabled(false)：整包静音（生产接入方可关掉全部组件日志，不影响功能）。
+// 不引入级别枚举：本仓只有「问题」与「过程」两类，多一层级别反而要组件侧判断。
+
+let logEnabled = true
+let debugEnabled = false
+const shown: Array<string> = []
+
+export function setLogEnabled(on: boolean) {
+	logEnabled = on
+}
+
+export function setDebug(on: boolean) {
+	debugEnabled = on
+}
+
+export function cuWarn(msg: string) {
+	if (!logEnabled) { return }
+	if (shown.indexOf(msg) >= 0) { return }
+	// 去重表只增到 100 条就停：长跑页面里动态拼串的告警不能把内存顶起来
+	if (shown.length < 100) { shown.push(msg) }
+	console.warn(msg)
+}
+
+export function cuDebug(msg: string) {
+	if (!logEnabled || !debugEnabled) { return }
+	console.log(msg)
+}

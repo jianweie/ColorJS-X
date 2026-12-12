@@ -1,0 +1,50 @@
+<template>
+	<view class="cu-gap" :class="rootClass" :style="[customStyle, gapStyle]"></view>
+</template>
+
+<script setup lang="uts">
+	const props = defineProps({
+		// 背景色
+		bgColor: { type: String, default: 'transparent' },
+		// 高度
+		height: { type: Number, default: 20 },
+		// 上外边距
+		marginTop: { type: Number, default: 0 },
+		// 下外边距
+		marginBottom: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-gap'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 空串保护照 Ccu-tag:80 同法：色值为空时不拼出 `background-color:;` 这种非法声明
+	const gapStyle = computed((): string => {
+		let s = ''
+		if (props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		s = s + 'height:' + (props.height * 2).toString() + 'rpx;'
+		s = s + 'margin-top:' + (props.marginTop * 2).toString() + 'rpx;'
+		s = s + 'margin-bottom:' + (props.marginBottom * 2).toString() + 'rpx;'
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-gap {
+		width: 100%;
+		flex-shrink: 0;
+	}
+</style>

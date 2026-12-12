@@ -1,0 +1,134 @@
+<template>
+	<view v-if="visible" class="cu-notice-bar" :class="rootClass" :style="[customStyle, rootStyle]">
+		<cu-column-notice
+			v-if="isColumnMode"
+			:color="color"
+			:bgColor="bgColor"
+			:text="text"
+			:mode="mode"
+			:step="step"
+			:icon="icon"
+			:fontSize="fontSize"
+			:speed="speed"
+			:duration="duration"
+			:disableTouch="disableTouch"
+			@click="onColumnClick"
+			@close="onClose"
+		></cu-column-notice>
+		<cu-row-notice
+			v-else
+			:color="color"
+			:bgColor="bgColor"
+			:text="rowText"
+			:mode="mode"
+			:fontSize="fontSize"
+			:speed="speed"
+			:icon="icon"
+			:url="url"
+			:linkType="linkType"
+			@click="onRowClick"
+			@close="onClose"
+		></cu-row-notice>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { openPage } from '../../utils/route.uts'
+	import CuRowNotice from '../cu-row-notice/cu-row-notice.uvue'
+	import CuColumnNotice from '../cu-column-notice/cu-column-notice.uvue'
+
+	const props = defineProps({
+		// 文字内容
+		text: { type: Array, default: (): Array<any> => [] },
+		// 方向
+		direction: { type: String, default: 'row' },
+		// 步进值
+		step: { type: Boolean, default: false },
+		//　 volume 无同名项，换清单内的 cuIcon-notificationfill（cu-icon.uvue:60）；图标当前为空占位（不可见属预期）
+		// 图标名称
+		icon: { type: String, default: 'cuIcon-notificationfill' },
+		// 模式
+		mode: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 速度
+		speed: { type: Number, default: 80 },
+		// 字号
+		fontSize: { type: Number, default: 14 },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 2000 },
+		// 是否禁用触摸
+		disableTouch: { type: Boolean, default: true },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' }
+	})
+
+	const emit = defineEmits(['click', 'close'])
+
+	const visible = ref<boolean>(true)
+
+	const isColumnMode = computed((): boolean => {
+		return props.direction == 'column' || (props.direction == 'row' && props.step)
+	})
+
+	// 收口写法同 cu-index-list.uvue:69-78：Array 元素静态类型本仓无实测 → 逐元素 `'' +` 转串
+	const rowText = computed((): string => {
+		let s = ''
+		for (let i = 0; i < props.text.length; i++) {
+			if (i > 0) { s = s + ' ' }
+			s = s + ('' + props.text[i])
+		}
+		return s
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const rootStyle = computed((): string => {
+		return props.bgColor != '' ? 'background-color:' + props.bgColor + ';' : ''
+	})
+
+	// 跳转：四分支已收敛到 utils/route.uts 的 openPage（体检 E9 两处逐字重复，2026-10-28 工具库 v0.3），
+	function onRowClick() {
+		emit('click')
+		openPage(props.url, props.linkType)
+	}
+
+	function onColumnClick(index: number) {
+		emit('click', index)
+		openPage(props.url, props.linkType)
+	}
+
+	function onClose() {
+		visible.value = false
+		emit('close')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-notice-bar {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		flex-shrink: 0;
+		overflow: hidden;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		background-color: $cu-bg-yellow-light;
+	}
+
+</style>

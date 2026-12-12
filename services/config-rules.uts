@@ -1,0 +1,121 @@
+import { AppConfig } from '../types/config.uts'
+
+function contains(values: string[], value: string): boolean {
+	return values.indexOf(value) >= 0
+}
+
+function hasText(value: string): boolean {
+	return value.trim().length > 0
+}
+
+function isValidLoginPath(value: string): boolean {
+	return hasText(value) && value.startsWith('/') && !value.startsWith('//') && value.indexOf('?') < 0 && value.indexOf('#') < 0 && !/\s/.test(value)
+}
+
+function isValidFieldPath(value: string): boolean {
+	if (!hasText(value)) return false
+	const segments = value.split('.')
+	for (const segment of segments) {
+		if (!hasText(segment)) return false
+	}
+	return true
+}
+
+function hasCompleteMapping(config: AppConfig): boolean {
+	const mapping = config.network.responseMapping
+	if (mapping == null) return false
+	return hasText(mapping.code) && hasText(mapping.message) && hasText(mapping.data) && hasText(mapping.traceId)
+}
+
+function routeKey(value: string): string {
+	let route = value.split('?')[0].split('#')[0]
+	if (route.startsWith('/')) route = route.substring(1)
+	if (route.endsWith('/')) route = route.substring(0, route.length - 1)
+	return route
+}
+
+function hasRoute(values: string[], value: string): boolean {
+	const key = routeKey(value)
+	for (const item of values) {
+		if (routeKey(item) == key) return true
+	}
+	return false
+}
+
+export function validateAppConfig(config: AppConfig): string[] {
+	const errors: string[] = []
+	if (!hasText(config.project.id)) errors.push('project.id 不能为空')
+	if (!hasText(config.project.name)) errors.push('project.name 不能为空')
+	if (!contains(['dev', 'test', 'prod'], config.env)) errors.push('env 仅支持 dev、test、prod')
+	if (config.network.transport != 'rest') errors.push('network.transport 仅支持 rest')
+	if (!contains(['business-code', 'http-status', 'custom'], config.network.response)) {
+		errors.push('network.response 仅支持 business-code、http-status、custom')
+	}
+	if (config.network.response == 'custom' && !hasCompleteMapping(config)) {
+		errors.push('自定义响应必须提供完整字段映射')
+	}
+	if (!contains(['remote', 'mock'], config.network.dataSource)) errors.push('network.dataSource 仅支持 remote、mock')
+	if (!Number.isInteger(config.network.timeout) || config.network.timeout <= 0) {
+		errors.push('network.timeout 必须为正整数')
+	}
+	if (config.env == 'prod' && config.network.dataSource == 'mock') errors.push('生产环境禁止模拟数据')
+	if (config.env == 'prod' && config.network.dataSource == 'remote' && !hasText(config.network.baseUrl)) {
+		errors.push('生产远端地址不能为空')
+	}
+	if (!contains(['anonymous', 'bearer'], config.auth.mode)) errors.push('auth.mode 仅支持 anonymous、bearer')
+	if (!contains(['mock', 'pro', 'password'], config.auth.provider)) errors.push('auth.provider 仅支持 mock、pro、password')
+	if (config.auth.storage != 'local') errors.push('auth.storage 仅支持 local')
+	const passwordAuth = config.auth.password
+	if (config.auth.provider == 'password') {
+		if (config.auth.mode != 'bearer') errors.push('password 认证提供方必须使用 Bearer 模式')
+		if (config.network.dataSource != 'remote') errors.push('password 认证提供方必须使用远端数据源')
+		if (passwordAuth == null) errors.push('password 认证提供方必须配置登录契约')
+		if (!hasText(config.network.baseUrl)) errors.push('password 认证提供方必须配置远端地址')
+		if (passwordAuth != null) {
+			if (!isValidLoginPath(passwordAuth.path)) errors.push('password 登录路径必须是以 / 开头的相对路径')
+			if (!contains(['GET', 'POST', 'PUT', 'PATCH'], passwordAuth.method)) {
+				errors.push('password 登录方式仅支持 GET、POST、PUT、PATCH')
+			}
+			if (!hasText(passwordAuth.usernameField) || !hasText(passwordAuth.passwordField) || passwordAuth.usernameField.trim() == passwordAuth.passwordField.trim()) {
+				errors.push('password 登录账号字段和密码字段不能为空或相同')
+			}
+			if (!isValidFieldPath(passwordAuth.tokenPath)) errors.push('password 令牌路径格式无效')
+			if (passwordAuth.expiresIn != null) {
+				if (!isValidFieldPath(passwordAuth.expiresIn.path)) errors.push('password 有效期路径格式无效')
+				if (!contains(['seconds', 'milliseconds'], passwordAuth.expiresIn.unit)) {
+					errors.push('password 有效期单位仅支持 seconds、milliseconds')
+				}
+			}
+		}
+	} else if (passwordAuth != null) {
+		errors.push('auth.password 仅 password 认证提供方使用')
+	}
+	if (config.auth.mode == 'bearer' && config.auth.provider == 'mock' && config.network.dataSource != 'mock') {
+		errors.push('mock 认证提供方必须使用模拟数据源')
+	}
+	if (config.auth.mode == 'bearer' && config.auth.provider == 'pro' && config.network.dataSource != 'remote') {
+		errors.push('pro 认证提供方必须使用远端数据源')
+	}
+	if (config.auth.mode == 'bearer' && !hasText(config.auth.loginPage)) errors.push('Bearer 应用必须提供登录页')
+	if (config.auth.mode == 'bearer' && config.router.protectedPages.length == 0) {
+		errors.push('Bearer 应用至少配置一个受保护页面')
+	}
+	if (config.auth.mode == 'bearer' && (!hasRoute(config.router.publicPages, config.auth.loginPage) || hasRoute(config.router.protectedPages, config.auth.loginPage))) {
+		errors.push('Bearer 登录页必须公开且不能同时受保护')
+	}
+	if (config.auth.mode == 'anonymous' && config.router.protectedPages.length > 0) {
+		errors.push('匿名应用不能配置受保护页面')
+	}
+	if (config.observability.reporter != 'console') errors.push('observability.reporter 仅支持 console')
+	if (!contains(['debug', 'info', 'warn', 'error'], config.observability.level)) errors.push('observability.level 仅支持 debug、info、warn、error')
+	if (config.release.update != 'off') errors.push('release.update 仅支持 off')
+	if (!contains(['builtin', 'colorui-x'], config.ui.provider)) errors.push('ui.provider 仅支持 builtin、colorui-x')
+	return errors
+}
+
+export function validateReleaseConfig(config: AppConfig): string[] {
+	const errors = validateAppConfig(config)
+	if (config.env != 'prod') errors.push('发布配置必须使用 prod 环境')
+	if (config.network.dataSource != 'remote') errors.push('发布配置必须使用远端数据源')
+	return errors
+}

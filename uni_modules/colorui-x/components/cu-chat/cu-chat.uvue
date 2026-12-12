@@ -1,0 +1,185 @@
+<template>
+	<view class="cu-chat" :class="rootClass" :style="customStyle">
+		<view v-if="info != ''" class="cu-chat__info">
+			<text class="cu-chat__info__text">{{ info }}</text>
+		</view>
+		<view v-else class="cu-chat__body" :class="bodyClass">
+			<view v-if="avatar != ''" class="cu-chat__avatar">
+				<image class="cu-chat__avatar__img" :src="avatar"></image>
+			</view>
+			<view class="cu-chat__main" :class="mainClass">
+				<view v-if="text != ''" class="cu-chat__bubble" :class="bubbleClass" :style="bubbleStyle">
+					<text class="cu-chat__bubble__text" :class="bubbleTextClass" :style="textStyle">{{ text }}</text>
+				</view>
+				<slot></slot>
+				<text v-if="date != ''" class="cu-chat__date">{{ date }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 头像不引 cu-avatar：该组件由另一批次实现、本批不可依赖 ⇒ 直接用 <image> + 本组件自有的 __avatar 尺寸类
+	const props = defineProps({
+		// 头像图地址
+		avatar: { type: String, default: '' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 提示信息
+		info: { type: String, default: '' },
+		// 日期
+		date: { type: String, default: '' },
+		// 是否己方消息
+		self: { type: Boolean, default: false },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	// 根节点承载 customClass；`.cu-chat` 基类名写在静态 class 上（同 cu-cell:2 形态）
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const bodyClass = computed((): string => {
+		if (props.self) { return ' cu-chat__body--self' }
+		return ''
+	})
+
+	// 己方行的列内右对齐：`.main` 是列向 flex，气泡收成内容宽 ⇒ 靠 align-items 把整列推到右侧
+	const mainClass = computed((): string => {
+		if (props.self) { return ' cu-chat__main--self' }
+		return ''
+	})
+
+	// 气泡盒自身在列内的横向落位：`.cu-chat__bubble` 的 align-self: flex-start 会压过父列的 align-items，
+	// 己方行必须同时改 align-self，否则气泡恒贴左（真机实测 _shots/w2/cu-chat.png：self 档只有 date 右移、气泡未右靠）
+	const bubbleClass = computed((): string => {
+		if (props.self) { return ' cu-chat__bubble--self' }
+		return ''
+	})
+
+	const bubbleTextClass = computed((): string => {
+		if (props.self) { return ' cu-chat__bubble__text--self' }
+		return ''
+	})
+
+	const bubbleStyle = computed((): string => {
+		if (props.bgColor != '') { return 'background-color:' + props.bgColor + ';' }
+		return ''
+	})
+
+	const textStyle = computed((): string => {
+		if (props.color != '') { return 'color:' + props.color + ';' }
+		return ''
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-chat {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+	}
+
+	.cu-chat__body {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		padding-top: $cu-space-base;
+		padding-bottom: $cu-space-xl;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-chat__body--self {
+		justify-content: flex-end;
+	}
+
+	.cu-chat__avatar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: $cu-space-xl;
+		height: $cu-space-xl;
+	}
+
+	.cu-chat__avatar__img {
+		width: 100%;
+		height: 100%;
+	}
+
+	.cu-chat__main {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 1;
+		align-items: flex-start;
+		margin-left: $cu-space-lg;
+		margin-right: $cu-space-lg;
+	}
+
+	.cu-chat__main--self {
+		align-items: flex-end;
+	}
+
+	.cu-chat__bubble {
+		display: flex;
+		flex-direction: row;
+		align-self: flex-start;
+		padding: $cu-space-sm;
+		border-radius: $cu-radius-base;
+		background-color: $cu-bg-surface;
+	}
+
+	/* 己方气泡贴右：align-self 优先级高于父列的 align-items，必须显式覆盖，否则父列右靠对气泡无效 */
+	.cu-chat__bubble--self {
+		align-self: flex-end;
+	}
+
+	.cu-chat__bubble__text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+		text-align: left;
+	}
+
+	.cu-chat__bubble__text--self {
+		text-align: right;
+	}
+
+	.cu-chat__date {
+		margin-top: $cu-space-xs;
+		font-size: $cu-font-size-sm;
+		color: $cu-color-grey;
+	}
+
+	.cu-chat__info {
+		display: flex;
+		flex-direction: row;
+		align-self: center;
+		margin-top: $cu-space-sm;
+		margin-bottom: $cu-space-sm;
+		padding: $cu-space-xs;
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-chat__info__text {
+		font-size: $cu-font-size-sm;
+		color: $cu-color-white;
+		line-height: 1.4;
+		text-align: center;
+	}
+</style>

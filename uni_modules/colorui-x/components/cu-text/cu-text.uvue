@@ -1,0 +1,208 @@
+<template>
+	<view v-if="show" :class="rootClass" :style="[customStyle, rootStyle]" @tap="onClick">
+		<text v-if="mode == 'price'" class="cu-text__price">￥</text>
+		<view v-if="prefixIcon != ''" class="cu-text__prefix-icon">
+			<cu-icon :name="prefixIcon" :size="iconSize"></cu-icon>
+		</view>
+		<cu-link v-if="mode == 'link'" :text="displayText" :href="href" :underLine="true"></cu-link>
+		<text v-else :class="valueClass" :style="valueStyle">{{ displayText }}</text>
+		<view v-if="suffixIcon != ''" class="cu-text__suffix-icon">
+			<cu-icon :name="suffixIcon" :size="iconSize"></cu-icon>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 结构性降级：mode=date 的时间格式化、mode=price 的千分位格式化、lines 多行省略、block 块状、openType 小程序分支、
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+	import CuLink from '../cu-link/cu-link.uvue'
+
+	const props = defineProps({
+		// 类型
+		type: { type: String, default: '' },
+		// 是否显示
+		show: { type: Boolean, default: true },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 前缀图标
+		prefixIcon: { type: String, default: '' },
+		// 后缀图标
+		suffixIcon: { type: String, default: '' },
+		// 模式
+		mode: { type: String, default: '' },
+		// 链接地址
+		href: { type: String, default: '' },
+		// 格式化函数
+		format: { type: String, default: '' },
+		// 呼叫号码
+		call: { type: Boolean, default: false },
+		// 开放能力类型
+		openType: { type: String, default: '' },
+		// 是否加粗
+		bold: { type: Boolean, default: false },
+		// 是否块级
+		block: { type: Boolean, default: false },
+		// 行数
+		lines: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '#303133' },
+		// 尺寸档
+		size: { type: Number, default: 15 },
+		// 透传目标是 u-icon 的 customStyle，而本仓 cu-icon 契约只有 name/size/color 三条（cu-icon.uvue:10-25）→ 声明未消费
+		// 图标样式对象
+		iconStyle: { type: Object, default: (): UTSJSONObject => ({ fontSize: '15px' }) },
+		// 装饰样式
+		decoration: { type: String, default: 'none' },
+		// 外边距
+		margin: { type: Number, default: 0 },
+		// 行高
+		lineHeight: { type: String, default: '' },
+		// 对齐方式
+		align: { type: String, default: 'left' },
+		// 是否自动换行
+		wordWrap: { type: String, default: 'normal' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-text'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const valueClass = computed((): string => {
+		let c = 'cu-text__value'
+		if (props.type != '') { c = c + ' cu-text__value--' + props.type }
+		return c
+	})
+
+	const justifyValue = computed((): string => {
+		if (props.align == 'center') { return 'center' }
+		if (props.align == 'right') { return 'flex-end' }
+		return 'flex-start'
+	})
+
+	const rootStyle = computed((): string => {
+		let s = 'justify-content:' + justifyValue + ';'
+		if (props.margin != 0) { s = s + 'margin:' + (props.margin * 2).toString() + 'rpx;' }
+		return s
+	})
+
+	const valueStyle = computed((): string => {
+		let s = 'font-size:' + (props.size * 2).toString() + 'rpx;'
+		s = s + 'font-weight:' + (props.bold ? 'bold' : 'normal') + ';'
+		s = s + 'text-decoration:' + props.decoration + ';'
+		if (props.type == '') { s = s + 'color:' + props.color + ';' }
+		if (props.lineHeight != '') { s = s + 'line-height:' + props.lineHeight + ';' }
+		return s
+	})
+
+	const iconSize = computed((): string => {
+		return (props.size * 2).toString() + 'rpx'
+	})
+
+	const displayText = computed((): string => {
+		const t: string = props.text
+		if (t == '') { return '' }
+		if (props.mode == 'phone' && props.format == 'encrypt') {
+			// 【真机实测：删守卫后该整行消失】_shots/w2r/cu-text.png 18:58 这一组只剩 3 行，短串那条不见
+			// ⇒ UTS 在 App-Android 侧走 Kotlin String.substring，endIndex 越界直接抛（JS 的 substr 会截到末尾或返空串），
+			//   故改写成「按下标越界返空/截断」的等价取法还原 JS 语义，输出仍是 123****，不是把守卫加回来。
+			const head: string = t.length > 3 ? t.substring(0, 3) : t
+			const tail: string = t.length > 7 ? t.substring(7) : ''
+			return head + '****' + tail
+		}
+		if (props.mode == 'name' && props.format == 'encrypt') {
+			if (t.length == 2) { return t.substring(0, 1) + '*' }
+			if (t.length > 2) {
+				let stars = ''
+				for (let i = 0; i < t.length - 2; i++) { stars = stars + '*' }
+				return t.substring(0, 1) + stars + t.substring(t.length - 1)
+			}
+			return t
+		}
+		return t
+	})
+
+	function onClick() {
+		if (props.call && props.mode == 'phone') {
+			uni.makePhoneCall({ phoneNumber: props.text })
+		}
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-text {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: nowrap;
+		flex: 1;
+		width: 100%;
+	}
+
+	.cu-text__price {
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+		flex-shrink: 0;
+	}
+
+	.cu-text__value {
+		flex-shrink: 1;
+		text-overflow: ellipsis;
+	}
+
+	.cu-text__value--primary {
+		color: $cu-color-blue;
+	}
+
+	.cu-text__value--warning {
+		color: $cu-color-orange;
+	}
+
+	.cu-text__value--success {
+		color: $cu-color-green;
+	}
+
+	.cu-text__value--info,
+	.cu-text__value--tips {
+		color: $cu-color-gray;
+	}
+
+	.cu-text__value--error {
+		color: $cu-color-red;
+	}
+
+	.cu-text__value--main {
+		color: $cu-text-main;
+	}
+
+	.cu-text__value--content {
+		color: $cu-text-placeholder;
+	}
+
+	.cu-text__value--light {
+		color: $cu-border-dark;
+	}
+
+	.cu-text__prefix-icon,
+	.cu-text__suffix-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+</style>

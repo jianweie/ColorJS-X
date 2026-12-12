@@ -1,0 +1,212 @@
+<template>
+	<view v-if="visible" :class="rootClass" :style="rootStyle">
+		<text v-if="!isDot" :class="textClass" :style="textStyle">{{ displayValue }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 反色档不再命中 `--{type}` 的 background-color 规则 → 本仓同构：inverted 时根类名不带 `--{type}`。
+	// 【真机实测补一刀】光摘 type 档不够：基类 `.cu-badge` 自己带红底，inverted 五档全残留红底、error 档红字压红底不可见
+	const props = defineProps({
+		// 是否以圆点显示
+		isDot: { type: Boolean, default: false },
+		// 当前值
+		value: { type: String, default: '' },
+		// 是否显示
+		show: { type: Boolean, default: true },
+		// 最大值
+		max: { type: Number, default: 999 },
+		// 类型
+		type: { type: String, default: 'error' },
+		// 是否显示零值
+		showZero: { type: Boolean, default: false },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 形状
+		shape: { type: String, default: 'circle' },
+		// 数字类型
+		numberType: { type: String, default: 'overflow' },
+		// Array 型 props 本仓零先例；工厂默认值写法沿用 peers/cu-subsection.uvue:22 的形态（该形态在本仓已多件在用，编译与真机页面均通过）
+		// 偏移量
+		offset: { type: Array, default: (): number[] => [] },
+		// 是否倒置
+		inverted: { type: Boolean, default: false },
+		// 是否绝对定位
+		absolute: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const visible = computed((): boolean => {
+		const n: number = parseFloat(props.value)
+		const zero: boolean = (isNaN(n) ? false : n == 0)
+		return props.show && ((zero ? props.showZero : true) || props.isDot)
+	})
+
+	const rootClass = computed((): string => {
+		let cls = 'cu-badge'
+		if (!props.inverted) {
+			cls += ' cu-badge--' + props.type
+		} else {
+			// 只摘 type 档不够：基类 `.cu-badge` 自带红底（下方 :139 一带），真机 inverted 五档全残留红底、error 档红字压红底不可见
+			// （_shots/w2/cu-badge.png y=1320 整行 #e54d42）→ 反色档另挂一类显式清空底色
+			cls += ' cu-badge--inverted'
+		}
+		cls += props.isDot ? ' cu-badge--dot' : ' cu-badge--not-dot'
+		if (props.shape == 'horn') {
+			cls += ' cu-badge--horn'
+		}
+		if (props.customClass != '') {
+			cls += ' ' + props.customClass
+		}
+		return cls
+	})
+
+	// 文字节点类名：非反色档只吃基类（白字 + 小字号），反色档加字号档与主题色档
+	const textClass = computed((): string => {
+		let cls = 'cu-badge__text'
+		if (props.inverted) {
+			cls += ' cu-badge__text--inverted cu-badge__text--' + props.type
+		}
+		return cls
+	})
+
+	const rootStyle = computed((): string => {
+		let style = ''
+		if (props.bgColor != '' && !props.inverted) {
+			style += 'background-color:' + props.bgColor + ';'
+		}
+		return style
+	})
+
+	const textStyle = computed((): string => {
+		if (props.color != '') {
+			return 'color:' + props.color + ';'
+		}
+		return ''
+	})
+
+	// parseFloat 而非 Number（UTS 下 Number() 转换本仓零使用；parseFloat 在本件真机页面已出数）
+	const displayValue = computed((): string => {
+		if (props.isDot) {
+			return ''
+		}
+		const n: number = parseFloat(props.value)
+		if (isNaN(n)) {
+			return props.value
+		}
+		if (props.numberType == 'ellipsis') {
+			return n > props.max ? '...' : props.value
+		}
+		if (props.numberType == 'limit') {
+			if (n <= 999) {
+				return props.value
+			}
+			if (n >= 9999) {
+				return (Math.floor(n / 10000 * 100) / 100) + 'w'
+			}
+			return (Math.floor(n / 1000 * 100) / 100) + 'k'
+		}
+		if (n > props.max) {
+			return props.max.toString() + '+'
+		}
+		return props.value
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / animation.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-badge {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+		border-radius: $cu-radius-round;
+		background-color: $cu-color-red;
+	}
+
+	.cu-badge--dot {
+		width: $cu-font-size-xs;
+		height: $cu-font-size-xs;
+	}
+
+	.cu-badge--not-dot {
+		padding-top: $cu-space-0;
+		padding-bottom: $cu-space-0;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+	}
+
+	.cu-badge--horn {
+		border-bottom-left-radius: $cu-radius-none;
+	}
+
+	.cu-badge--primary {
+		background-color: $cu-color-blue;
+	}
+
+	.cu-badge--error {
+		background-color: $cu-color-red;
+	}
+
+	.cu-badge--warning {
+		background-color: $cu-color-orange;
+	}
+
+	.cu-badge--success {
+		background-color: $cu-color-green;
+	}
+
+	.cu-badge--info {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-badge--inverted {
+		background-color: transparent;
+	}
+
+	.cu-badge__text {
+		flex-shrink: 0;
+		font-size: $cu-font-size-sm;
+		line-height: 22rpx;
+		text-align: center;
+		color: $cu-color-white;
+	}
+
+	.cu-badge__text--inverted {
+		font-size: $cu-font-size-base;
+		line-height: $cu-font-size-base;
+	}
+
+	.cu-badge__text--primary {
+		color: $cu-color-blue;
+	}
+
+	.cu-badge__text--error {
+		color: $cu-color-red;
+	}
+
+	.cu-badge__text--warning {
+		color: $cu-color-orange;
+	}
+
+	.cu-badge__text--success {
+		color: $cu-color-green;
+	}
+
+	.cu-badge__text--info {
+		color: $cu-text-placeholder;
+	}
+</style>

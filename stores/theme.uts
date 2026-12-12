@@ -1,0 +1,20 @@
+// ColorJS-X 内置主题运行时（极简版，不依赖 colorui-x）。
+// 只保留「亮色/深色模式」的最小子集，业务页面未消费暗黑换肤能力时也能安全初始化。
+// 若需要完整暗黑换肤与品牌色切换，接入 colorui-x 组件库后在 App.uvue 改用其 store/theme.uts。
+
+import { ref } from 'vue'
+import { getStorageString, setStorageString } from '../utils/storage.uts'
+
+const KEY_MODE = 'cjs-theme-mode'
+
+export const cjsThemeMode = ref<string>('auto')
+
+export function setThemeMode(mode: string): void {
+	cjsThemeMode.value = mode
+	setStorageString(KEY_MODE, mode)
+}
+
+export function initTheme(): void {
+	const saved = getStorageString(KEY_MODE, 'auto')
+	cjsThemeMode.value = saved
+}

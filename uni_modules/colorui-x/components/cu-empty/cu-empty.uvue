@@ -1,0 +1,140 @@
+<template>
+	<view v-if="show" :class="rootClass" :style="[customStyle, rootStyle]">
+		<image v-if="isSrc" class="cu-empty__image" :src="icon" :style="imageStyle" mode="widthFix"></image>
+		<cu-icon v-else-if="iconName != ''" :name="iconName" :size="iconSizeText"></cu-icon>
+		<text class="cu-empty__text" :style="textStyle">{{ displayText }}</text>
+		<view class="cu-empty__wrap">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// `<image>` 标签本仓有先例（Ccu-image:3、Ccu-avatar、Ccu-chat、Ccu-swiper）；本件未实测的是 `mode="widthFix"` 与网络/相对路径 :src 的组合 → 列真机验证项。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+	import { useLocale } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 图标名称
+		icon: { type: String, default: '' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 文字颜色
+		textColor: { type: String, default: '' },
+		// 文字字号
+		textSize: { type: Number, default: 14 },
+		// 声明未消费：cu-icon 的 color 只能收字面量串，传空串会拼出非法 CSS（同 附 D 第 4 条 cu-button.iconColor 先例），基线色由 cu-icon 自带默认值承担
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: Number, default: 90 },
+		// 模式
+		mode: { type: String, default: 'data' },
+		// 宽度
+		width: { type: Number, default: 160 },
+		// 高度
+		height: { type: Number, default: 160 },
+		// 是否显示
+		show: { type: Boolean, default: true },
+		// 上外边距
+		marginTop: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-empty'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const isSrc = computed((): boolean => {
+		return props.icon.indexOf('/') >= 0
+	})
+
+	const iconName = computed((): string => {
+		if (props.icon != '' && !isSrc.value) { return props.icon }
+		if (props.mode == 'car') { return 'cuIcon-cart' }
+		if (props.mode == 'page') { return 'cuIcon-home' }
+		if (props.mode == 'search') { return 'cuIcon-search' }
+		if (props.mode == 'address') { return 'cuIcon-addressbook' }
+		if (props.mode == 'wifi') { return 'cuIcon-wifi' }
+		if (props.mode == 'order') { return 'cuIcon-order' }
+		if (props.mode == 'coupon') { return 'cuIcon-ticket' }
+		if (props.mode == 'favor') { return 'cuIcon-favor' }
+		if (props.mode == 'permission') { return 'cuIcon-lock' }
+		if (props.mode == 'history') { return 'cuIcon-time' }
+		if (props.mode == 'news') { return 'cuIcon-notice' }
+		if (props.mode == 'message') { return 'cuIcon-message' }
+		if (props.mode == 'list') { return 'cuIcon-list' }
+		if (props.mode == 'comment') { return 'cuIcon-comment' }
+		if (props.mode == 'data') { return 'cuIcon-profile' }
+		return ''
+	})
+
+	const EMPTY_MODES: string[] = ['car', 'page', 'search', 'address', 'wifi', 'order', 'coupon', 'favor', 'permission', 'history', 'news', 'message', 'list', 'data', 'comment']
+	const locale = useLocale('empty')
+
+	const displayText = computed((): string => {
+		if (props.text != '') { return props.text }
+		if (EMPTY_MODES.indexOf(props.mode) < 0) { return '' }
+		return locale.t(props.mode)
+	})
+
+	const rootStyle = computed((): string => {
+		if (props.marginTop == 0) { return '' }
+		return 'margin-top:' + (props.marginTop * 2).toString() + 'rpx;'
+	})
+
+	const iconSizeText = computed((): string => {
+		return (props.iconSize * 2).toString() + 'rpx'
+	})
+
+	const imageStyle = computed((): string => {
+		return 'width:' + (props.width * 2).toString() + 'rpx;height:' + (props.height * 2).toString() + 'rpx;'
+	})
+
+	const textStyle = computed((): string => {
+		let s = ''
+		if (props.textColor != '') { s = s + 'color:' + props.textColor + ';' }
+		if (props.textSize != 14) { s = s + 'font-size:' + (props.textSize * 2).toString() + 'rpx;' }
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-empty {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.cu-empty__image {
+		flex-shrink: 0;
+	}
+
+	.cu-empty__text {
+		font-size: $cu-font-size-base;
+		color: $cu-border-dark;
+		margin-top: $cu-space-sm;
+		text-align: center;
+		flex-shrink: 1;
+	}
+
+	.cu-empty__wrap {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		margin-top: $cu-space-sm;
+	}
+</style>

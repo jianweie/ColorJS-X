@@ -1,0 +1,15 @@
+// 触点坐标取法（体检 P3-1）：cu-slider / cu-swipe-action-item / cu-index-list 三处原有逐字相同的实现。
+// touches 优先；抬手帧 touches 为空，值只落在 changedTouches（探针③ 实测原话）；都取不到回 -1 由调用方判无效。
+// 参数必须显式标 UniTouchEvent —— 写 any 时 kotlin 侧取不到 touches 成员（T4-A 轮 77 实测）。
+
+export function fingerX(e: UniTouchEvent): number {
+	if (e.touches.length > 0) { return e.touches[0].clientX }
+	if (e.changedTouches.length > 0) { return e.changedTouches[0].clientX }
+	return -1
+}
+
+export function fingerY(e: UniTouchEvent): number {
+	if (e.touches.length > 0) { return e.touches[0].clientY }
+	if (e.changedTouches.length > 0) { return e.changedTouches[0].clientY }
+	return -1
+}

@@ -1,0 +1,340 @@
+<template>
+	<view :class="rootClass" :style="[customStyle, rootStyle]" :hover-class="rootHoverClass" @tap="onClick">
+		<view class="cu-search__content" :class="contentClass" :style="contentStyle">
+			<text v-if="label != ''" class="cu-search__content__label">{{ label }}</text>
+			<view class="cu-search__content__icon">
+				<text class="cu-search__content__icon__glyph" :style="iconStyle">{{ searchIcon }}</text>
+			</view>
+			<input
+				class="cu-search__content__input"
+				:style="[inputStyle, fieldStyle]"
+				v-model="innerValue"
+				type="text"
+				:disabled="disabled"
+				:maxlength="maxlength"
+				:focus="focused"
+				:placeholder="placeholderLabel"
+				placeholder-class="cu-search__content__input--placeholder"
+				:placeholder-style="placeholderStyle"
+				confirm-type="search"
+				@focus="onFocus"
+				@blur="onBlur"
+			/>
+			<view v-if="showClear" class="cu-search__content__clear" :hover-class="clearHoverClass" @tap.stop="onClear">
+				<text class="cu-search__content__clear__glyph">✕</text>
+			</view>
+		</view>
+		<view v-if="showActionButton" class="cu-search__action" :hover-class="actionHoverClass" @tap.stop="onAction">
+			<text class="cu-search__action__text" :style="actionStyle">{{ actionLabel }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuPropText } from '../../store/locale.uts'
+
+	// 　　　　　② 图标受 B5 ⇒ 搜索图标与清除按钮走字符档（限制说明 第 17 条 17-a 表「四处不要指望图标」）；
+	// 事件模型：与同仓已交付先例 cu-input:111-127 逐字同法 —— 原生 <input> 走 v-model 同步内层 ref，两个 watch 以「值等门」互斥代发 input/change；
+
+	const props = defineProps({
+		// 形状
+		shape: { type: String, default: 'round' },
+		// → 本仓默认改空串，空串 = 不铺内联色、落类档 $cu-bg-page（就近依据见样式段）。属契约值改写，同批先例 cu-toolbar:29-32
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 占位提示文字
+		placeholder: { type: String, default: '请输入关键字' },
+		// 是否显示清除按钮
+		clearabled: { type: Boolean, default: true },
+		// 是否聚焦
+		focus: { type: Boolean, default: false },
+		// 是否显示操作区
+		showAction: { type: Boolean, default: true },
+		// 操作按钮样式对象
+		actionStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 操作按钮文字
+		actionText: { type: String, default: '搜索' },
+		// 输入框对齐方式
+		inputAlign: { type: String, default: 'left' },
+		// 输入框样式对象
+		inputStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 边框颜色
+		borderColor: { type: String, default: '' },
+		// 搜索图标颜色
+		searchIconColor: { type: String, default: '' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 占位文字颜色
+		placeholderColor: { type: String, default: '' },
+		// 搜索图标
+		searchIcon: { type: String, default: '⌕' },
+		// 搜索图标尺寸
+		searchIconSize: { type: Number, default: 22 },
+		// 外边距
+		margin: { type: String, default: '0' },
+		// 是否启用动画
+		animation: { type: Boolean, default: false },
+		// 当前值
+		value: { type: String, default: '' },
+		// 最大长度
+		maxlength: { type: Number, default: -1 },
+		// 高度
+		height: { type: Number, default: 32 },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-search'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const emit = defineEmits(['change', 'input', 'focus', 'blur', 'clear', 'action', 'click'])
+
+	const innerValue = ref(props.value)
+	const focused = ref(props.focus)
+
+	watch((): string => props.value, (n: string) => {
+		if (n != innerValue.value) { innerValue.value = n }
+	})
+
+	watch((): string => innerValue.value, (n: string) => {
+		if (n == props.value) { return }
+		emit('input', n)
+		emit('change', n)
+	})
+
+	const showClear = computed((): boolean => {
+		return props.clearabled && !props.disabled && innerValue.value != ''
+	})
+
+	const showActionButton = computed((): boolean => {
+		if (!props.showAction) { return false }
+		if (props.animation) { return focused.value }
+		return true
+	})
+
+	// 形状档：规则 5（round / square 两档，其余值走 square）；描边档只在真给了色时才挂（见 borderColor 注）
+	const contentClass = computed((): string => {
+		let c = 'cu-search__content'
+		if (props.shape == 'round') { c = c + ' cu-search__content--round' }
+		if (props.shape != 'round') { c = c + ' cu-search__content--square' }
+		if (props.borderColor != '') { c = c + ' cu-search__content--border' }
+		return c
+	})
+
+	const rootHoverClass = computed((): string => {
+		return props.disabled ? 'cu-search--hover' : ''
+	})
+
+	const clearHoverClass = computed((): string => {
+		return 'cu-search__content__clear--hover'
+	})
+
+	const actionHoverClass = computed((): string => {
+		return 'cu-search__action--hover'
+	})
+
+	const rootStyle = computed((): string => {
+		if (props.margin == '') { return '' }
+		return 'margin:' + props.margin + ';'
+	})
+
+	const contentStyle = computed((): string => {
+		let s = ''
+		if (props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		if (props.borderColor != '') { s = s + 'border-color:' + props.borderColor + ';' }
+		return s
+	})
+
+	const iconStyle = computed((): string => {
+		let s = 'font-size:' + (props.searchIconSize * 2).toString() + 'rpx;'
+		if (props.searchIconColor != '') { s = s + 'color:' + props.searchIconColor + ';' }
+		return s
+	})
+
+	const fieldStyle = computed((): string => {
+		let s = 'text-align:' + props.inputAlign + ';'
+		s = s + 'height:' + (props.height * 2).toString() + 'rpx;'
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		return s
+	})
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）
+	const placeholderLabel = computed((): string => {
+		return cuPropText(props.placeholder, '请输入关键字', 'search.placeholder')
+	})
+
+	const actionLabel = computed((): string => {
+		return cuPropText(props.actionText, '搜索', 'search.actionText')
+	})
+
+	const placeholderStyle = computed((): string => {
+		if (props.placeholderColor == '') { return '' }
+		return 'color:' + props.placeholderColor + ';'
+	})
+
+	function onFocus() {
+		focused.value = true
+		emit('focus', innerValue.value)
+	}
+
+	function onBlur() {
+		// 本仓清除位不看 focused（见 showClear 注），故即时复位。该复位对「animation 档的动作按钮显隐」有实测影响 ⇒ 列入需真机验证项
+		focused.value = false
+		emit('blur', innerValue.value)
+	}
+
+	function onClear() {
+		// 本仓无 $nextTick 实测依据（同 cu-code-input 头注 quirk ②）⇒ 顺序写成「先置空、随后发 clear」，watch 的代发时序由宿主侧回显判定（需真机验证项）
+		innerValue.value = ''
+		emit('clear')
+		focused.value = true
+	}
+
+	function onAction() {
+		emit('action', innerValue.value)
+	}
+
+	function onClick() {
+		if (props.disabled) { emit('click') }
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		flex-shrink: 1;
+	}
+
+	.cu-search__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex: 1;
+		flex-shrink: 1;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		background-color: $cu-bg-page;
+	}
+
+	.cu-search__content--square {
+		border-radius: $cu-radius-base;
+	}
+
+	.cu-search__content--round {
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-search__content--border {
+		border-width: 1px;
+		border-style: solid;
+	}
+
+	.cu-search__content__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-search__content__icon__glyph {
+		color: $cu-text-placeholder;
+	}
+
+	.cu-search__content__label {
+		font-size: $cu-font-size-base;
+		margin-right: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-search__content__label {
+		color: $cu-text-main;
+	}
+
+	.cu-search__content__input {
+		flex: 1;
+		flex-shrink: 1;
+		font-size: $cu-font-size-base;
+		margin-left: $cu-space-xs;
+		margin-right: $cu-space-xs;
+		color: $cu-text-on-light;
+	}
+
+	.cu-search__content__input--placeholder {
+		color: $cu-text-placeholder;
+	}
+
+	.cu-search__content__clear {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: $cu-space-base;
+		height: $cu-space-base;
+		border-radius: $cu-radius-round;
+		background-color: $cu-border-dark;
+		margin-left: $cu-space-xs;
+	}
+
+	.cu-search__content__clear__glyph {
+		font-size: $cu-font-size-xs;
+		color: $cu-color-white;
+	}
+
+	/* 按下态：圆底加深一档（$cu-color-gray），只改自己节点的底色，不动文字色（文字色不继承，限制说明 第 24 条） */
+	.cu-search__content__clear--hover {
+		background-color: $cu-color-gray;
+	}
+
+	.cu-search__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+		padding-top: $cu-space-xs;
+		padding-bottom: $cu-space-xs;
+	}
+
+	.cu-search__action__text {
+		font-size: $cu-font-size-base;
+		text-align: center;
+		flex-shrink: 0;
+	}
+
+	.cu-search__action__text {
+		color: $cu-text-main;
+	}
+
+	/* 按下态底色：$cu-bg-page 档（cu-cell--hover / cu-toolbar__action--hover 同档先例） */
+	.cu-search__action--hover {
+		background-color: $cu-bg-page;
+	}
+
+	/* 整件按下态（只在 disabled 时挂，与 @click 同门）：同上档 */
+	.cu-search--hover {
+		background-color: $cu-bg-page;
+	}
+</style>

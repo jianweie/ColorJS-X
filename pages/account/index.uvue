@@ -1,0 +1,49 @@
+<template>
+	<view v-if="allowed" class="page">
+		<text class="page__title">账户</text>
+		<text>{{ feedback }}</text>
+		<button @click="signOut">退出登录</button>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { getAccount } from '../../api/account.uts'
+	import { getAppConfig } from '../../config/app.uts'
+	import { beforeEach } from '../../router/guard.uts'
+	import { isPasswordAuth } from '../../services/auth-policy.uts'
+	import { isLogin, logout } from '../../stores/auth.uts'
+	const config = getAppConfig()
+	const allowed = ref(false)
+	const feedback = ref('')
+
+	onShow(() => {
+		allowed.value = beforeEach('pages/account/index', '')
+		if (!allowed.value) return
+		if (isPasswordAuth(config)) {
+			feedback.value = '登录成功'
+			return
+		}
+		feedback.value = '正在读取账户信息'
+		getAccount((name: string) => {
+			if (allowed.value && isLogin()) feedback.value = '当前账户：' + name
+		}, () => {
+			if (!allowed.value) return
+			if (!isLogin()) {
+				allowed.value = beforeEach('pages/account/index', '')
+			} else {
+				feedback.value = '账户信息读取失败'
+			}
+		})
+	})
+
+	function signOut(): void {
+		allowed.value = false
+		logout()
+		uni.reLaunch({ url: '/pages/index/index' })
+	}
+</script>
+
+<style>
+	.page { flex: 1; padding: 20px; }
+	.page__title { font-size: 24px; font-weight: bold; margin-bottom: 16px; }
+</style>

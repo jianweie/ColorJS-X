@@ -1,0 +1,164 @@
+<template>
+	<view class="cu-checkbox-group" :class="rootClass" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 本件已接通：子件作为本组件 slot 内容时能 inject 到本组件 provide 的 getter。
+	// 下发方式：本组件 provide 三组 getter/回调，子件 cu-checkbox 读取 value/disabled/视觉参数并在点击时回写；
+	// 单向数据流仍是「组持有状态 → 子件推导显示 → 子件回调组更新」，不引入 options API 或实例树。
+	// 未下发的视觉项（iconColor / iconPlacement / borderBottom）在子件侧本就未实现，保持声明未消费并见 PROPS.md。
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 同批已交付件里有同形先例（`Ccu-collapse:28`、`Ccu-badge:35`、`Ccu-index-list:41` 皆 `type: Array` + 工厂默认），
+		// 但「Array 型 prop 的元素静态类型」（`(): string[]` 推成 Array<string> 还是 Array<any>）仍是未实测项，
+		// 当前值
+		value: { type: Array, default: (): string[] => [] },
+		// 形状
+		shape: { type: String, default: 'square' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 默认留空串以保持零 hex；非空值经 provide 下发到子件 cu-checkbox 的内联 style（2026-10-27 起通道已接通），
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 尺寸档
+		size: { type: Number, default: 18 },
+		// 弹出位置
+		placement: { type: String, default: 'row' },
+		// 标签字号
+		labelSize: { type: Number, default: 14 },
+		// 标签文字颜色
+		labelColor: { type: String, default: '' },
+		// 标签是否禁用
+		labelDisabled: { type: Boolean, default: false },
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: Number, default: 12 },
+		// 图标位置
+		iconPlacement: { type: String, default: 'left' },
+		// 是否显示底边框
+		borderBottom: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		//（`grep -nE "openPage|url|linkType" u-checkbox-group.vue` 零命中）→ 声明未消费，与 Ccu-cell-group:25-26 同处理
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'input'])
+
+	// 组状态：初值取 props.value，外部回灌经 watch 同步。用 ref 持有是为了子件的 computed 读到依赖后能随组更新重算。
+	const groupValue = ref<string[]>([])
+
+	function syncFromProps() {
+		const next: string[] = []
+		const src = props.value
+		for (let i: number = 0; i < src.length; i++) {
+			const v: any | null = src[i]
+			if (v != null) { next.push('' + v) }
+		}
+		groupValue.value = next
+	}
+	syncFromProps()
+
+	watch((): Array<any | null> => props.value, (): void => { syncFromProps() })
+
+	function getGroupValue(): string[] {
+		return groupValue.value
+	}
+
+	function isGroupDisabled(): boolean {
+		return props.disabled
+	}
+
+	function getGroupShape(): string {
+		return props.shape
+	}
+
+	function getGroupActiveColor(): string {
+		return props.activeColor
+	}
+
+	function getGroupInactiveColor(): string {
+		return props.inactiveColor
+	}
+
+	function getGroupSize(): string {
+		return (props.size * 2).toString() + 'rpx'
+	}
+
+	function getGroupIconSize(): string {
+		return (props.iconSize * 2).toString() + 'rpx'
+	}
+
+	function getGroupLabelSize(): string {
+		return (props.labelSize * 2).toString() + 'rpx'
+	}
+
+	function getGroupLabelColor(): string {
+		return props.labelColor
+	}
+
+	function isGroupLabelDisabled(): boolean {
+		return props.labelDisabled
+	}
+
+	// 子件点击回调：勾选态由「name 是否已在数组内」决定，去重后再决定追加或移除
+	function toggleChild(name: string, checked: boolean) {
+		if (props.disabled || name == '') { return }
+		const next: string[] = []
+		for (let i: number = 0; i < groupValue.value.length; i++) {
+			if (groupValue.value[i] != name) { next.push(groupValue.value[i]) }
+		}
+		if (checked) { next.push(name) }
+		groupValue.value = next
+		emit('change', next)
+		emit('input', next)
+	}
+
+	provide('cu-checkbox-group-value', getGroupValue)
+	provide('cu-checkbox-group-toggle', toggleChild)
+	provide('cu-checkbox-group-disabled', isGroupDisabled)
+	provide('cu-checkbox-group-shape', getGroupShape)
+	provide('cu-checkbox-group-active-color', getGroupActiveColor)
+	provide('cu-checkbox-group-inactive-color', getGroupInactiveColor)
+	provide('cu-checkbox-group-size', getGroupSize)
+	provide('cu-checkbox-group-icon-size', getGroupIconSize)
+	provide('cu-checkbox-group-label-size', getGroupLabelSize)
+	provide('cu-checkbox-group-label-color', getGroupLabelColor)
+	provide('cu-checkbox-group-label-disabled', isGroupLabelDisabled)
+
+	const rootClass = computed((): string => {
+		let c = 'cu-checkbox-group'
+		c = c + ' cu-checkbox-group--' + props.placement
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-checkbox-group {
+		display: flex;
+		flex-shrink: 1;
+	}
+
+	.cu-checkbox-group--row {
+		flex-direction: row;
+	}
+
+	.cu-checkbox-group--column {
+		flex-direction: column;
+	}
+</style>

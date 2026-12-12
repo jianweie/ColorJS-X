@@ -1,0 +1,200 @@
+<template>
+	<view class="cu-tooltip" :class="rootClass" :style="customStyle">
+		<view v-if="overlay && showTooltip" class="cu-tooltip__overlay" :style="overlayStyle" @tap="onOverlayClick"></view>
+		<view v-if="showTooltip" class="cu-tooltip__popup" :style="popupStyle">
+			<view class="cu-tooltip__popup__list">
+				<view v-if="showCopy" class="cu-tooltip__popup__list__btn" @tap="onCopy">
+					<text class="cu-tooltip__popup__list__btn__text">{{ t('common.copy') }}</text>
+				</view>
+				<view v-if="showCopy && buttons.length > 0" class="cu-tooltip__popup__list__divider"></view>
+				<view v-for="(item, index) in buttons" :key="index" class="cu-tooltip__popup__list__btnwrap">
+					<view class="cu-tooltip__popup__list__btn" @tap="onBtnClick(index)">
+						<text class="cu-tooltip__popup__list__btn__text">{{ item }}</text>
+					</view>
+					<view v-if="index < buttons.length - 1" class="cu-tooltip__popup__list__divider"></view>
+				</view>
+			</view>
+		</view>
+		<text class="cu-tooltip__text" :style="textStyle" @longpress.stop="onLongpress">{{ text }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuT } from '../../store/locale.uts'
+
+	// 模板不能直接调外部导入的函数（实测报「找不到名称 invoke」）⇒ 本地包一层别名
+	const t = (key: string): string => cuT(key)
+
+	//   本仓无节点测量手段（先例 cu-tabs 滑块、cu-navbar 占位）→ 改「气泡随流 + 根 flex-direction 切上下」，气泡恒在文本正中，不做溢出翻转；
+	//   ② 三角形指示器靠 absolute + 测量算 left（:42-49/170-191/343-355）→ 本仓不渲染，未做项；③ 淡入靠 u-transition（A2 批，跨批禁引用）→ v-if 直切。
+	// 【真机已判定 2026-10-19】@longpress 在 App-Android（HONOR / Android 16）正常派发：探针页 pages/probe/layer-tooltip-longpress 用固定坐标长按
+	// （adb input swipe x y x y 1200）实测气泡挂载，面板 y=720..854、x=353..957，「复制 / 收藏 / 转发」逐项渲出；另配 A/B 组命中区对照
+	// （同为裸 text 节点，A 组 @tap、B 组 @longpress，两者文案均翻转）⇒ 排除「text 收不到触摸」这一替代解释，`.stop` 修饰符亦无副作用。
+
+	const props = defineProps({
+		// 文字内容
+		text: { type: String, default: '' },
+		// 是否复制文字
+		copyText: { type: String, default: '' },
+		// 尺寸档
+		size: { type: Number, default: 14 },
+		// 主色，写入内联样式
+		color: { type: String, default: '#606266' },
+		// 背景色
+		bgColor: { type: String, default: 'transparent' },
+		// 方向
+		direction: { type: String, default: 'top' },
+		// 层级
+		zIndex: { type: Number, default: 10071 },
+		// 是否显示复制
+		showCopy: { type: Boolean, default: true },
+		// 按钮数组
+		buttons: { type: Array, default: (): string[] => [] },
+		// 是否显示遮罩
+		overlay: { type: Boolean, default: true },
+		// 是否显示提示
+		showToast: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const showTooltip = ref(false)
+
+	const rootClass = computed((): string => {
+		let c = ''
+		if (props.direction != 'top') { c = c + ' cu-tooltip--bottom' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// UTSJSONObject 实例没有 getKeys（实测编译报 找不到名称"getKeys"，_logs/compile-wave2-05.log 同 cu-no-network 处；
+	// 对象式 style 绑定的先例是 cu-index-anchor.uvue:2 的 `:style="[customStyle, rootStyle]"`（已编译通过）
+
+	const textStyle = computed((): string => {
+		let s = 'color:' + props.color + ';font-size:' + (props.size * 2).toString() + 'rpx;'
+		if (showTooltip.value && props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		return s
+	})
+
+	// 只为防触摸穿透；z-index 内联下发同 cu-tabbar 先例
+	const overlayStyle = computed((): string => {
+		return 'z-index:' + props.zIndex + ';'
+	})
+
+	const popupStyle = computed((): string => {
+		return 'z-index:' + props.zIndex + ';'
+	})
+
+	function onLongpress() {
+		showTooltip.value = true
+	}
+
+	function onOverlayClick() {
+		showTooltip.value = false
+	}
+
+	function onBtnClick(index: number) {
+		showTooltip.value = false
+		emit('click', props.showCopy ? index + 1 : index)
+	}
+
+	function onCopy() {
+		showTooltip.value = false
+		emit('click', 0)
+		const data = props.copyText != '' ? props.copyText : props.text
+		uni.setClipboardData({
+			data: data,
+			success: () => {
+				if (props.showToast) { uni.showToast({ title: cuT('common.copySuccess') }) }
+			},
+			fail: () => {
+				if (props.showToast) { uni.showToast({ title: cuT('common.copyFailed') }) }
+			}
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-tooltip {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	/* direction=bottom：整列反序 ⇒ 文本在上、气泡在下（column-reverse 在 App 端渲染未实测，已列真机验证） */
+	.cu-tooltip--bottom {
+		flex-direction: column-reverse;
+	}
+
+	.cu-tooltip__overlay {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: $cu-bg-surface;
+		opacity: 0;
+	}
+
+	.cu-tooltip__popup {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+	}
+
+	.cu-tooltip__popup__list {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		border-radius: $cu-radius-md;
+		background-color: $cu-text-main;
+		overflow: hidden;
+	}
+
+	.cu-tooltip__popup__list__btnwrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-tooltip__popup__list__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+	}
+
+	.cu-tooltip__popup__list__btn__text {
+		font-size: $cu-font-size-base;
+		color: $cu-color-white;
+		text-align: center;
+	}
+
+	.cu-tooltip__popup__list__divider {
+		width: 1px;
+		height: $cu-space-base;
+		flex-shrink: 0;
+		background-color: $cu-text-placeholder;
+	}
+
+	.cu-tooltip__text {
+		text-align: center;
+	}
+
+</style>

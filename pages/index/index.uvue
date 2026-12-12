@@ -1,0 +1,57 @@
+<template>
+	<view class="page">
+		<text class="page__title">ColorJS-X</text>
+		<text class="page__desc">{{ config.project.name }} · 同一份代码，通过配置切换应用形态。</text>
+		<text class="page__meta">当前配置：{{ config.project.id }} · {{ modeLabel }}</text>
+		<button class="page__action" @click="openPrimary">{{ primaryLabel }}</button>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { getAppConfig } from '../../config/app.uts'
+	const config = getAppConfig()
+	const modeLabel = ref(config.auth.mode == 'anonymous' ? '匿名内容应用' : (config.auth.provider == 'pro' ? '专业版联调' : (config.auth.provider == 'password' ? '通用登录联调' : '模拟账户应用')))
+	const primaryLabel = ref(config.auth.mode == 'anonymous' ? '查看公开内容' : (config.auth.provider == 'pro' ? '专业版登录验收' : (config.auth.provider == 'password' ? '通用登录验收' : '进入账户')))
+
+	function openPrimary(): void {
+		let target = 'pages/content/index'
+		if (config.auth.mode == 'bearer') {
+			target = config.auth.provider == 'pro' ? 'pages/pro-account/index' : 'pages/account/index'
+		}
+		uni.navigateTo({ url: '/' + target })
+	}
+
+	onLoad(() => {
+		console.log('ColorJS-X index onLoad: ' + config.project.id)
+	})
+</script>
+
+<style lang="scss">
+	.page {
+		flex: 1;
+		padding: 32rpx;
+		background-color: #f8f8f8;
+	}
+
+	.page__title {
+		font-size: 40rpx;
+		font-weight: bold;
+		color: #333333;
+	}
+
+	.page__desc {
+		margin-top: 16rpx;
+		font-size: 26rpx;
+		color: #666666;
+	}
+
+	.page__meta {
+		margin-top: 24rpx;
+		font-size: 24rpx;
+		color: #888888;
+	}
+
+	.page__action {
+		margin-top: 32rpx;
+	}
+</style>

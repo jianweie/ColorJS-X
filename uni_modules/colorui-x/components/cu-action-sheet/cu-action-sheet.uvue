@@ -1,0 +1,237 @@
+<template>
+	<cu-popup mode="bottom" :show="show" :round="round" :safeAreaInsetBottom="safeAreaInsetBottom" :closeOnClickOverlay="closeOnClickOverlay" @close="onPopupClose">
+		<view class="cu-action-sheet" :class="rootClass">
+			<view v-if="title != ''" class="cu-action-sheet__header">
+				<text class="cu-action-sheet__header__title">{{ title }}</text>
+				<view class="cu-action-sheet__header__icon-wrap" @tap.stop="onCancel">
+					<cu-icon name="cuIcon-close" size="34rpx"></cu-icon>
+				</view>
+			</view>
+			<text v-if="description != ''" class="cu-action-sheet__description" :class="descriptionClass">{{ description }}</text>
+			<slot>
+				<view v-if="description != ''" class="cu-action-sheet__line"></view>
+				<view class="cu-action-sheet__item-wrap">
+					<view v-for="(item, index) in actionItems" :key="index" class="cu-action-sheet__item-wrap__row">
+						<view class="cu-action-sheet__item-wrap__item" @tap.stop="onSelect(item, index)">
+							<text v-if="!isLoading(item)" class="cu-action-sheet__item-wrap__item__name" :class="nameClass(item)" :style="itemStyle(item)">{{ nameOf(item) }}</text>
+							<text v-if="!isLoading(item) && subnameOf(item) != ''" class="cu-action-sheet__item-wrap__item__subname">{{ subnameOf(item) }}</text>
+						</view>
+						<view v-if="index < actionItems.length - 1" class="cu-action-sheet__line"></view>
+					</view>
+				</view>
+			</slot>
+			<view v-if="cancelText != ''" class="cu-action-sheet__gap"></view>
+			<text v-if="cancelText != ''" class="cu-action-sheet__cancel-text" @tap="onCancel">{{ cancelText }}</text>
+		</view>
+	</cu-popup>
+</template>
+
+<script setup lang="uts">
+	import CuPopup from '../cu-popup/cu-popup.uvue'
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 描述文字
+		description: { type: String, default: '' },
+		// 操作项数组
+		actions: { type: Array, default: (): UTSJSONObject[] => [] },
+		// 取消按钮文字
+		cancelText: { type: String, default: '' },
+		// 点击操作按钮是否关闭
+		closeOnClickAction: { type: Boolean, default: true },
+		// 是否适配底部安全区
+		safeAreaInsetBottom: { type: Boolean, default: true },
+		// 开放能力类型
+		openType: { type: String, default: '' },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: true },
+		// 是否圆角
+		round: { type: String, default: '0' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['select', 'close'])
+
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	const descriptionClass = computed((): string => {
+		if (props.title != '' && props.description != '') { return ' cu-action-sheet__description--tight' }
+		return ''
+	})
+
+	// props.actions 声明为 `type: Array` ⇒ uts 侧元素静态类型是 Any?，把它直接传给下面 6 个 UTSJSONObject 形参的函数
+	// 被 kotlin 拒（实测 `error: 参数类型不匹配：实际类型为 'Any?'，预期类型为 'UTSJSONObject'`，_logs/compile-wave2-04.log:16/17 两处）。
+	// 收口办法沿用本仓已编译通过的先例（cu-swiper.uvue:140 在函数体内 `item as UTSJSONObject`）：这里一次性转成 UTSJSONObject[]，
+	// 模板的 v-for 源换成 actionItems，元素静态类型即为非空 UTSJSONObject，形参签名不动。
+	const actionItems = computed((): UTSJSONObject[] => {
+		const out: UTSJSONObject[] = []
+		for (const it of props.actions) { out.push(it as UTSJSONObject) }
+		return out
+	})
+
+	function itemStyle(item: UTSJSONObject): string {
+		let s = ''
+		const color = item['color']
+		if (color != null) { s = s + 'color:' + color + ';' }
+		const fontSize = item['fontSize']
+		// 但 items 里的 fontSize 由使用者传入、无法判定其原单位 ⇒ 原样拼接（传 '16px' 得 16px、传 16 得无单位非法值）→ 已在报告标真机验证项
+		if (fontSize != null) { s = s + 'font-size:' + fontSize + ';' }
+		return s
+	}
+
+	function nameClass(item: UTSJSONObject): string {
+		if (item['disabled'] == true) { return ' cu-action-sheet__item-wrap__item__name--disabled' }
+		return ''
+	}
+
+	function nameOf(item: UTSJSONObject): string {
+		const v = item['name']
+		if (v == null) { return '' }
+		return '' + v
+	}
+
+	function subnameOf(item: UTSJSONObject): string {
+		const v = item['subname']
+		if (v == null) { return '' }
+		return '' + v
+	}
+
+	function isLoading(item: UTSJSONObject): boolean {
+		return item['loading'] == true
+	}
+
+	function onSelect(item: UTSJSONObject, index: number) {
+		if (item['disabled'] == true || isLoading(item)) { return }
+		emit('select', item)
+		if (props.closeOnClickAction) { emit('close') }
+	}
+
+	// 遮罩侧的 closeOnClickOverlay 判定已下放给 cu-popup（其 onOverlayClick 内部判），本件直接转发
+	function onCancel() {
+		emit('close')
+	}
+
+	function onPopupClose() {
+		emit('close')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-action-sheet {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		background-color: $cu-bg-surface;
+	}
+
+	/* ============ 标题行：padding 12px 30px（:196，×2 = 24/60rpx）→ 上下就近 $cu-space-sm(-4rpx)、左右就近 $cu-space-xl(-10rpx) ============ */
+	.cu-action-sheet__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: $cu-space-sm;
+		padding-bottom: $cu-space-sm;
+		padding-left: $cu-space-xl;
+		padding-right: $cu-space-xl;
+	}
+
+	.cu-action-sheet__header__title {
+		flex: 1;
+		font-size: $cu-font-size-lg;
+		font-weight: bold;
+		color: $cu-text-main;
+		text-align: center;
+	}
+
+	.cu-action-sheet__header__icon-wrap {
+		display: flex;
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+	}
+
+	/* ============ 描述：13px（:200，×2 = 26rpx）→ 就近 $cu-font-size-base(+2rpx)；$u-tips-color → 就近 $cu-text-placeholder；margin 18px 15px（:202）→ 就近 30/30rpx ============ */
+	.cu-action-sheet__description {
+		font-size: $cu-font-size-base;
+		color: $cu-text-placeholder;
+		text-align: center;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		margin-top: $cu-space-base;
+	}
+
+	.cu-action-sheet__description--tight {
+		margin-top: $cu-space-0;
+	}
+
+	.cu-action-sheet__line {
+		height: 1px;
+		background-color: $cu-border-light;
+	}
+
+	/* ============ 选项列表 ============ */
+	.cu-action-sheet__item-wrap {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cu-action-sheet__item-wrap__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.cu-action-sheet__item-wrap__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: $cu-space-base;
+	}
+
+	.cu-action-sheet__item-wrap__item__name {
+		font-size: $cu-font-size-lg;
+		color: $cu-text-main;
+		text-align: center;
+	}
+
+	.cu-action-sheet__item-wrap__item__name--disabled {
+		color: $cu-border-dark;
+	}
+
+	.cu-action-sheet__item-wrap__item__subname {
+		font-size: $cu-font-size-base;
+		color: $cu-border-dark;
+		text-align: center;
+		margin-top: $cu-space-sm;
+	}
+
+	.cu-action-sheet__gap {
+		height: $cu-space-xs;
+		background-color: $cu-bg-control;
+	}
+
+	.cu-action-sheet__cancel-text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-on-light;
+		text-align: center;
+		padding: $cu-space-base;
+	}
+
+</style>

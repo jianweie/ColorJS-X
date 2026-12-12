@@ -1,0 +1,495 @@
+<template>
+	<view class="cu-datetime-picker" :class="rootClass" :style="customStyle">
+		<cu-picker :show="show" :showToolbar="showToolbar" :title="title" :columns="innerColumns" :loading="loading" :itemHeight="itemHeight" :cancelText="cancelLabel" :confirmText="confirmLabel" :cancelColor="cancelColor" :confirmColor="confirmColor" :visibleItemCount="visibleItemCount" :closeOnClickOverlay="closeOnClickOverlay" :defaultIndex="innerDefaultIndex" :immediateChange="immediateChange" @confirm="onPickerConfirm" @cancel="onPickerCancel" @change="onPickerChange" @columnchange="onPickerColumnChange" @close="onPickerClose"></cu-picker>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { padZero } from '../../utils/number.uts'
+	// ⚑ 已登迁移对照（规则 9）：@confirm 回传格式随 mode 变 —— 含年/月/日的四档回毫秒时间戳（number），time 档回 'HH:mm' 字符串（不是时间戳）。
+	// 结构性降级（详见交付报告「待裁定/空白」清单）：
+	// 　① filter/formatter 是函数型 prop：本仓函数型 prop 唯一先例是「收成 Object 占位、不执行」（cu-input.uvue:98-99、cu-textarea.uvue:60-61），
+	// 　　（列恒不剔除、显示恒为纯数字），不自行发明新机制，已登待裁定；
+	// 　　⇒ 照 cu-picker.uvue:55-57 同族先例收成空串默认 = 不铺内联色、落 cu-toolbar 的 token 档，属契约值改写，已登迁移对照；
+	// 　　columnchange 用于驱动列联动收窄（规则 4/5），change 用于 immediateChange=true 档的即时回抛（载荷换成规则 9 形态）。
+	import CuPicker from '../cu-picker/cu-picker.uvue'
+	import { cuPropText } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 是否显示工具栏
+		showToolbar: { type: Boolean, default: true },
+		// 毫秒时间戳请以数字串传入（例 '1700000000000'），组件内 parseValueToMs 统一折回数字
+		// 当前值
+		value: { type: String, default: '' },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 模式
+		mode: { type: String, default: 'datetime' },
+		// 最大日期
+		maxDate: { type: Number, default: -1 },
+		// 最小日期
+		minDate: { type: Number, default: -1 },
+		// 最小小时
+		minHour: { type: Number, default: 0 },
+		// 最大小时
+		maxHour: { type: Number, default: 23 },
+		// 最小分钟
+		minMinute: { type: Number, default: 0 },
+		// 最大分钟
+		maxMinute: { type: Number, default: 59 },
+		// 过滤函数
+		filter: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 格式化函数
+		formatter: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 项目高度
+		itemHeight: { type: Number, default: 44 },
+		// 取消按钮文字
+		cancelText: { type: String, default: '取消' },
+		// 确认按钮文字
+		confirmText: { type: String, default: '确认' },
+		// 取消按钮颜色
+		cancelColor: { type: String, default: '' },
+		// 确认按钮颜色
+		confirmColor: { type: String, default: '' },
+		// 可见项数量
+		visibleItemCount: { type: Number, default: 5 },
+		// 点击遮罩是否关闭
+		closeOnClickOverlay: { type: Boolean, default: false },
+		// 默认索引
+		defaultIndex: { type: Array, default: (): Array<any> => [] },
+		// 是否立即触发变更
+		immediateChange: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' },
+	})
+
+	const emit = defineEmits(['confirm', 'cancel', 'change', 'columnchange', 'close'])
+
+	function isLeapYear(y: number): boolean {
+		return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
+	}
+
+	// 规则 4：日列必须按真实历法，含闰年 2 月 29 日（V-05 判据）
+	function daysInMonthOf(y: number, m: number): number {
+		if (m == 2) { return isLeapYear(y) ? 29 : 28 }
+		if (m == 4 || m == 6 || m == 9 || m == 11) { return 30 }
+		return 31
+	}
+
+	// 纯数字显示（规则 7 未传 formatter 档）：时分与月/日补零成两位，年列不补
+	// 补零走 utils/number.uts 的 padZero(n, 2)（体检 P3-1 收敛前是本文件内的 pad2）
+
+	// 分量 → 毫秒时间戳（mo 取 1-12，内部换算 Date 的 0 基月）
+	function msOfParts(y: number, mo: number, d: number, h: number, mi: number): number {
+		return new Date(y, mo - 1, d, h, mi).getTime()
+	}
+
+	function yearOfMs(ms: number): number { return new Date(ms).getFullYear() }
+	function monthOfMs(ms: number): number { return new Date(ms).getMonth() + 1 }
+	function dayOfMs(ms: number): number { return new Date(ms).getDate() }
+	function hourOfMs(ms: number): number { return new Date(ms).getHours() }
+	function minuteOfMs(ms: number): number { return new Date(ms).getMinutes() }
+
+	function defaultMaxDateMs(): number {
+		return new Date(new Date().getFullYear() + 10, 0, 1).getTime()
+	}
+	function defaultMinDateMs(): number {
+		return new Date(new Date().getFullYear() - 10, 0, 1).getTime()
+	}
+
+	// 返回档必须是 `Array<any>`：kotlin 侧 UTSArray<String> 不能当 UTSArray<Any> 用（不变型，第 81 轮 5 处 error17 全是这里）
+	function makeRange(lo: number, hi: number, zeroPad: boolean): Array<any> {
+		const out: Array<any> = []
+		if (hi < lo) { return out }
+		for (let v = lo; v <= hi; v++) {
+			if (zeroPad) { out.push(padZero(v, 2)) } else { out.push(v.toString()) }
+		}
+		return out
+	}
+
+	function isAllDigits(s: string): boolean {
+		if (s.length == 0) { return false }
+		for (let i = 0; i < s.length; i++) {
+			const c = s.charAt(i)
+			if (c < '0' || c > '9') { return false }
+		}
+		return true
+	}
+
+	// value 解析（规则 8 + 收成 String 后的兼容面）：纯数字串 = 毫秒时间戳；'YYYY-MM-DD' / 'YYYY-MM-DD HH:mm' / 'HH:mm' 逐型解析；
+	// 解析不出（含空串）⇒ -1 哨兵，调用侧按「未传 ⇒ 当前时间」处理。parseInt 对 '29 10:30' 这类带尾巴的段取前导数字
+	function parseValueToMs(raw: string): number {
+		if (raw == '') { return -1 }
+		if (isAllDigits(raw)) {
+			const n = parseInt(raw)
+			if (isNaN(n)) { return -1 }
+			return n
+		}
+		if (raw.indexOf(':') >= 0 && raw.indexOf('-') < 0) {
+			const tp = raw.split(':')
+			if (tp.length < 2) { return -1 }
+			const h = parseInt(tp[0])
+			const mi = parseInt(tp[1])
+			if (isNaN(h) || isNaN(mi)) { return -1 }
+			const now = new Date()
+			return msOfParts(now.getFullYear(), now.getMonth() + 1, now.getDate(), h, mi)
+		}
+		const segs = raw.split('-')
+		if (segs.length < 2) { return -1 }
+		const y = parseInt(segs[0])
+		const mo = parseInt(segs[1])
+		let d = 1
+		if (segs.length >= 3) { d = parseInt(segs[2]) }
+		let h = 0
+		let mi = 0
+		const sp = raw.split(' ')
+		if (sp.length >= 2) {
+			const tp2 = sp[1].split(':')
+			if (tp2.length >= 2) {
+				h = parseInt(tp2[0])
+				mi = parseInt(tp2[1])
+			}
+		}
+		if (isNaN(y) || isNaN(mo) || isNaN(d)) { return -1 }
+		return msOfParts(y, mo, d, h, mi)
+	}
+
+	// 值 → 该列索引（越界折回列首/列尾，与 cu-picker 的 defaultIndex 夹取口径同形）
+	function clampIdx(raw: number, lo: number, hi: number): number {
+		const len = hi - lo + 1
+		if (len <= 0) { return 0 }
+		if (raw < 0) { return 0 }
+		if (raw > len - 1) { return len - 1 }
+		return raw
+	}
+
+	// warn 去重位（规则 1 的非法 mode、规则 3 的 min>max 都可能被 computed 反复求值，按值只警告一次）
+	const warnedModes = ref('')
+	const warnedRangeFlip = ref('')
+	// 各列当前选中的「值」而非索引（列随边界收窄，索引不稳；值稳、索引由值现算）
+	const selYear = ref(1970)
+	const selMonth = ref(1)
+	const selDay = ref(1)
+	const selHour = ref(0)
+	const selMinute = ref(0)
+	// @change 去重位：夹取回抛与 cu-picker 转发的 change 可能是同一结果，连续同值只发一条（异常表「触发一次 @change」的字面兑现）
+	const lastChangeSig = ref('')
+
+	// 规则 1：mode 白名单；非法值按 date + cuWarn 告警（异常表第八行）
+	function effectiveMode(): string {
+		const m = props.mode
+		if (m == 'year' || m == 'year-month' || m == 'date' || m == 'time' || m == 'datetime') { return m }
+		const key = '|' + m + '|'
+		if (warnedModes.value.indexOf(key) < 0) {
+			warnedModes.value = warnedModes.value + key
+			cuWarn('[cu-datetime-picker] 规则 1：mode「' + m + '」不在 year/year-month/date/time/datetime 之内，按 date 处理')
+		}
+		return 'date'
+	}
+
+	// 规则 3：minDate/maxDate 毫秒时间戳，只对含年月日的 mode 生效（time 档在列生成处整包忽略，见异常表第五行）；
+	// -1 哨兵 ⇒ 运行时回退当前年 ∓/+10（降级 ②）；min > max ⇒ 以 minDate 为准（maxDate 视为等于它）+ warn
+	function effMinMs(): number {
+		if (props.minDate > -1) { return props.minDate }
+		return defaultMinDateMs()
+	}
+	function effMaxMs(): number {
+		const mn = effMinMs()
+		let mx = defaultMaxDateMs()
+		if (props.maxDate > -1) { mx = props.maxDate }
+		if (mn > mx) {
+			const key = mn.toString() + '>' + mx.toString()
+			if (warnedRangeFlip.value != key) {
+				warnedRangeFlip.value = key
+				cuWarn('[cu-datetime-picker] 规则 3：minDate 晚于 maxDate，以 minDate 为准（maxDate 视为等于它）')
+			}
+			mx = mn
+		}
+		return mx
+	}
+
+	// ===== 派生边界（规则 4/5）：全部 computed，随 props 与选中值自动收窄 =====
+	const modeNow = computed((): string => effectiveMode())
+	const minMs = computed((): number => effMinMs())
+	const maxMs = computed((): number => effMaxMs())
+	// 规则 4：年列范围 = [minDate 的年, maxDate 的年]
+	const yearLo = computed((): number => yearOfMs(minMs.value))
+	const yearHi = computed((): number => yearOfMs(maxMs.value))
+	// 规则 4：月列在选中年为边界年时收窄
+	const monthLo = computed((): number => {
+		if (selYear.value == yearLo.value) { return monthOfMs(minMs.value) }
+		return 1
+	})
+	const monthHi = computed((): number => {
+		if (selYear.value == yearHi.value) { return monthOfMs(maxMs.value) }
+		return 12
+	})
+	// 规则 4：日列按真实历法 + 边界年月收窄（含闰年 2 月 29）
+	const dayLo = computed((): number => {
+		if (selYear.value == yearLo.value && selMonth.value == monthOfMs(minMs.value)) { return dayOfMs(minMs.value) }
+		return 1
+	})
+	const dayHi = computed((): number => {
+		if (selYear.value == yearHi.value && selMonth.value == monthOfMs(maxMs.value)) { return dayOfMs(maxMs.value) }
+		return daysInMonthOf(selYear.value, selMonth.value)
+	})
+	// 规则 5：datetime 档「选中日期等于 minDate 当天」才有小时边界；分列取嵌套口径（当天且时也在边界档才收窄 ——
+	const atMinDay = computed((): boolean => {
+		return selYear.value == yearLo.value && selMonth.value == monthOfMs(minMs.value) && selDay.value == dayOfMs(minMs.value)
+	})
+	const atMaxDay = computed((): boolean => {
+		return selYear.value == yearHi.value && selMonth.value == monthOfMs(maxMs.value) && selDay.value == dayOfMs(maxMs.value)
+	})
+	const hourLo = computed((): number => {
+		if (modeNow.value == 'time') { return props.minHour }
+		if (modeNow.value == 'datetime' && atMinDay.value) { return props.minHour }
+		return 0
+	})
+	const hourHi = computed((): number => {
+		if (modeNow.value == 'time') { return props.maxHour }
+		if (modeNow.value == 'datetime' && atMaxDay.value) { return props.maxHour }
+		return 23
+	})
+	const minuteLo = computed((): number => {
+		if (modeNow.value == 'time') { return props.minMinute }
+		if (modeNow.value == 'datetime' && atMinDay.value && selHour.value == props.minHour) { return props.minMinute }
+		return 0
+	})
+	const minuteHi = computed((): number => {
+		if (modeNow.value == 'time') { return props.maxMinute }
+		if (modeNow.value == 'datetime' && atMaxDay.value && selHour.value == props.maxHour) { return props.maxMinute }
+		return 59
+	})
+
+	// 规则 2：列构成随 mode 变 —— year=1 列 / year-month=2 / date=3 / time=2（时分）/ datetime=5（年月日时分）
+	const innerColumns = computed((): Array<Array<any>> => {
+		const out: Array<Array<any>> = []
+		const m = modeNow.value
+		if (m == 'time') {
+			// 异常表第五行：time 档忽略 minDate/maxDate，只有小时分四边界生效（规则 5）
+			out.push(makeRange(hourLo.value, hourHi.value, true))
+			out.push(makeRange(minuteLo.value, minuteHi.value, true))
+			return out
+		}
+		out.push(makeRange(yearLo.value, yearHi.value, false))
+		if (m == 'year') { return out }
+		out.push(makeRange(monthLo.value, monthHi.value, true))
+		if (m == 'year-month') { return out }
+		out.push(makeRange(dayLo.value, dayHi.value, true))
+		if (m == 'date') { return out }
+		// datetime：年月日三列之后补时分两列，共五列
+		out.push(makeRange(hourLo.value, hourHi.value, true))
+		out.push(makeRange(minuteLo.value, minuteHi.value, true))
+		return out
+	})
+
+	const innerDefaultIndex = computed((): Array<any> => {
+		const out: Array<any> = []
+		const m = modeNow.value
+		if (m == 'time') {
+			out.push(clampIdx(selHour.value - hourLo.value, hourLo.value, hourHi.value))
+			out.push(clampIdx(selMinute.value - minuteLo.value, minuteLo.value, minuteHi.value))
+			return out
+		}
+		out.push(clampIdx(selYear.value - yearLo.value, yearLo.value, yearHi.value))
+		if (m == 'year') { return out }
+		out.push(clampIdx(selMonth.value - monthLo.value, monthLo.value, monthHi.value))
+		if (m == 'year-month') { return out }
+		out.push(clampIdx(selDay.value - dayLo.value, dayLo.value, dayHi.value))
+		if (m == 'date') { return out }
+		out.push(clampIdx(selHour.value - hourLo.value, hourLo.value, hourHi.value))
+		out.push(clampIdx(selMinute.value - minuteLo.value, minuteLo.value, minuteHi.value))
+		return out
+	})
+
+	// 规则 9：回传载荷值 —— 含年/月/日的四档回毫秒时间戳（number），time 档回 'HH:mm' 字符串（已登迁移对照，见文件头）
+	function payloadValue(): any {
+		const m = modeNow.value
+		if (m == 'time') { return padZero(selHour.value, 2) + ':' + padZero(selMinute.value, 2) }
+		if (m == 'year') { return msOfParts(selYear.value, 1, 1, 0, 0) }
+		if (m == 'year-month') { return msOfParts(selYear.value, selMonth.value, 1, 0, 0) }
+		if (m == 'date') { return msOfParts(selYear.value, selMonth.value, selDay.value, 0, 0) }
+		return msOfParts(selYear.value, selMonth.value, selDay.value, selHour.value, selMinute.value)
+	}
+
+	function changeSig(): string {
+		const v: any | null = payloadValue()
+		return modeNow.value + '@' + ('' + v)
+	}
+
+	// 异常表第一/二/四行的「+ 触发一次 @change」统一走这里：同值连续只发一条
+	function emitChangeOnce() {
+		const s = changeSig()
+		if (s == lastChangeSig.value) { return }
+		lastChangeSig.value = s
+		const p: UTSJSONObject = { value: payloadValue(), mode: modeNow.value }
+		emit('change', p)
+	}
+
+	// 规则 4 + 异常表第四行（3-31 切 2 月 ⇒ 夹到目标月最后一天 + @change）：按 mode 逐级夹取年月日时分
+	function clampParts() {
+		const m = modeNow.value
+		let clamped = false
+		if (m != 'time') {
+			if (selYear.value < yearLo.value) { selYear.value = yearLo.value; clamped = true }
+			if (selYear.value > yearHi.value) { selYear.value = yearHi.value; clamped = true }
+			if (m != 'year') {
+				if (selMonth.value < monthLo.value) { selMonth.value = monthLo.value; clamped = true }
+				if (selMonth.value > monthHi.value) { selMonth.value = monthHi.value; clamped = true }
+			}
+			if (m == 'date' || m == 'datetime') {
+				if (selDay.value < dayLo.value) { selDay.value = dayLo.value; clamped = true }
+				if (selDay.value > dayHi.value) { selDay.value = dayHi.value; clamped = true }
+			}
+		}
+		if (m == 'time' || m == 'datetime') {
+			if (selHour.value < hourLo.value) { selHour.value = hourLo.value; clamped = true }
+			if (selHour.value > hourHi.value) { selHour.value = hourHi.value; clamped = true }
+			if (selMinute.value < minuteLo.value) { selMinute.value = minuteLo.value; clamped = true }
+			if (selMinute.value > minuteHi.value) { selMinute.value = minuteHi.value; clamped = true }
+		}
+		if (clamped) { emitChangeOnce() }
+	}
+
+	// 规则 8 + 异常表第一/二/五行：初值 = value 解析，未传/解析不出取当前时间，再夹进有效域
+	function initFromValue() {
+		const m = modeNow.value
+		if (m == 'time') {
+			const now = new Date()
+			let h = now.getHours()
+			let mi = now.getMinutes()
+			const raw = parseValueToMs(props.value)
+			if (raw >= 0) {
+				h = hourOfMs(raw)
+				mi = minuteOfMs(raw)
+			}
+			// 异常表第五行：time 档只认小时分四边界（minDate/maxDate 即便传了也忽略）
+			if (h < props.minHour) { h = props.minHour }
+			if (h > props.maxHour) { h = props.maxHour }
+			if (mi < props.minMinute) { mi = props.minMinute }
+			if (mi > props.maxMinute) { mi = props.maxMinute }
+			selHour.value = h
+			selMinute.value = mi
+			return
+		}
+		let ms = parseValueToMs(props.value)
+		if (ms < 0) { ms = new Date().getTime() }
+		const mn = minMs.value
+		const mx = maxMs.value
+		let clamped = false
+		if (ms < mn) { ms = mn; clamped = true }
+		if (ms > mx) { ms = mx; clamped = true }
+		selYear.value = yearOfMs(ms)
+		selMonth.value = monthOfMs(ms)
+		selDay.value = dayOfMs(ms)
+		if (m == 'datetime') {
+			selHour.value = hourOfMs(ms)
+			selMinute.value = minuteOfMs(ms)
+		}
+		if (clamped) { emitChangeOnce() }
+		// 夹完值域后再收一次列级边界（value 落在边界年月但日/时/分越界的情形，统一由 clampParts 收敛）
+		clampParts()
+	}
+
+	// ===== cu-picker 事件转接（规则 11：滚动/确认/取消/关闭的动作全在 cu-picker，本件换载荷 + 驱动列联动）=====
+	// 列号 → 分量映射（规则 2 的列构成）：time 档 0=时 1=分；其余档 0=年，其后按月/日/时/分顺排
+	function onPickerColumnChange(e: UTSJSONObject) {
+		const column = e.getNumber('column')
+		const index = e.getNumber('index')
+		if (column == null || index == null) { return }
+		const ci = column
+		const ii = index
+		const m = modeNow.value
+		if (m == 'time') {
+			if (ci == 0) { selHour.value = hourLo.value + ii }
+			if (ci == 1) { selMinute.value = minuteLo.value + ii }
+			emit('columnchange', e)
+			return
+		}
+		if (ci == 0) { selYear.value = yearLo.value + ii }
+		else if (m != 'year' && ci == 1) { selMonth.value = monthLo.value + ii }
+		else if (m != 'year-month' && ci == 2) { selDay.value = dayLo.value + ii }
+		else if (m == 'datetime' && ci == 3) { selHour.value = hourLo.value + ii }
+		else if (m == 'datetime' && ci == 4) { selMinute.value = minuteLo.value + ii }
+		// 对外原样透传 cu-picker 的 {column,index}（规则 12 的 columnchange 档；夹取发生在下面 bounds 观察者里，载荷值与夹取结果存在一拍时差，已登真机验证项）
+		emit('columnchange', e)
+	}
+
+	// 确认：cu-picker 已在其规则 8 做 loading 硬拦，本件把载荷换成规则 9 形态后转发，不沿用 cu-picker 原生 {value,index} 载荷
+	function onPickerConfirm() {
+		const p: UTSJSONObject = { value: payloadValue(), mode: modeNow.value }
+		emit('confirm', p)
+	}
+
+	// cu-picker 的 change（immediateChange=true 滚动停定，或 false 时确认之后）⇒ 一律换形态转发；与夹取回抛互斥去重
+	function onPickerChange(e: UTSJSONObject) {
+		const s = changeSig()
+		if (s == lastChangeSig.value) { return }
+		lastChangeSig.value = s
+		const p: UTSJSONObject = { value: payloadValue(), mode: modeNow.value }
+		emit('change', p)
+	}
+
+	function onPickerCancel() {
+		emit('cancel')
+	}
+
+	// 遮罩关闭：只补发 close（cancel 由上条转接，不重复）
+	function onPickerClose() {
+		emit('close')
+	}
+
+	// 边界集签名：任何一列的 lo/hi 或 mode 变化都可能让当前选中越界 ⇒ 统一在这里收敛（异常表第四行的入口）
+	const boundsKey = computed((): string => {
+		return modeNow.value + '|' + yearLo.value.toString() + ',' + yearHi.value.toString() + '|' + monthLo.value.toString() + ',' + monthHi.value.toString() + '|' + dayLo.value.toString() + ',' + dayHi.value.toString() + '|' + hourLo.value.toString() + ',' + hourHi.value.toString() + '|' + minuteLo.value.toString() + ',' + minuteHi.value.toString()
+	})
+	watch((): string => boundsKey.value, (n: string) => {
+		clampParts()
+	})
+
+	const inputsKey = computed((): string => {
+		return props.mode + '|' + props.value + '|' + props.minDate.toString() + '|' + props.maxDate.toString() + '|' + props.minHour.toString() + ',' + props.maxHour.toString() + '|' + props.minMinute.toString() + ',' + props.maxMinute.toString()
+	})
+	watch((): string => inputsKey.value, (n: string) => {
+		initFromValue()
+	})
+
+	// 根类名：只承载 customClass（同 cu-picker.uvue:138-141 形态）
+	const rootClass = computed((): string => {
+		if (props.customClass != '') { return props.customClass }
+		return ''
+	})
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）；本件默认是「确认」不是「确定」
+	const cancelLabel = computed((): string => {
+		return cuPropText(props.cancelText, '取消', 'common.cancel')
+	})
+
+	const confirmLabel = computed((): string => {
+		return cuPropText(props.confirmText, '确认', 'common.confirm')
+	})
+
+	// 初值定位：打开时滚轮停在 value（或当前时间夹取后）对应行（规则 8）
+	initFromValue()
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-datetime-picker {
+		display: flex;
+		flex-direction: column;
+	}
+</style>

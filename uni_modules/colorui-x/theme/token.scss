@@ -1,0 +1,164 @@
+
+
+$cu-color-red: var(--cu-color-red, #e54d42);
+
+$cu-color-orange: var(--cu-color-orange, #f37b1d);
+
+$cu-color-yellow: var(--cu-color-yellow, #fbbd08);
+
+$cu-color-olive: var(--cu-color-olive, #8dc63f);
+
+$cu-color-green: var(--cu-color-green, #39b54a);
+
+$cu-color-cyan: var(--cu-color-cyan, #1cbbb4);
+
+$cu-color-blue: var(--cu-color-blue, #0081ff);
+
+$cu-color-purple: var(--cu-color-purple, #6739b6);
+
+$cu-color-mauve: var(--cu-color-mauve, #9c26b0);
+
+$cu-color-pink: var(--cu-color-pink, #e03997);
+
+$cu-color-brown: var(--cu-color-brown, #a5673f);
+
+$cu-color-grey: var(--cu-color-grey, #8799a3);
+
+/* ==================
+        中性色 token（10）
+ ==================== */
+
+$cu-color-white: var(--cu-color-white, #ffffff);
+
+$cu-color-gray: var(--cu-color-gray, #aaaaaa);
+
+$cu-text-main: var(--cu-text-main, #333333);
+
+$cu-text-placeholder: var(--cu-text-placeholder, #888888);
+
+$cu-bg-page: var(--cu-bg-page, #f1f1f1);
+
+$cu-bg-control: var(--cu-bg-control, #f0f0f0);
+
+$cu-bg-skeleton: var(--cu-bg-skeleton, #f5f5f5);
+
+/* 本仓新增（无 main.css 出处）：卡片 / 面板 / 弹层等「容器表面」底色。
+   2026-10-29 主题改造引入：此前这些位置直接写 $cu-color-white，而 $cu-color-white 同时承担
+   「彩色底上的白字」职责，暗色下不能整体翻转，故拆出独立的表面 token。
+   亮色取值 #ffffff 与原写死的白一致，替换后观感零变化。 */
+$cu-bg-surface: var(--cu-bg-surface, #ffffff);
+
+$cu-border-light: var(--cu-border-light, #eeeeee);
+
+$cu-border-base: var(--cu-border-base, #dddddd);
+
+$cu-border-dark: var(--cu-border-dark, #cccccc);
+
+/* ==================
+        文字基线 token（2）
+ ==================== */
+
+$cu-font-size-base: 28rpx;
+
+$cu-font-family-base: Helvetica Neue, Helvetica, sans-serif;
+
+
+$cu-font-size-xs: 20rpx;
+
+$cu-font-size-sm: 24rpx;
+
+$cu-font-size-md: 30rpx;
+
+$cu-font-size-lg: 32rpx;
+
+$cu-font-size-xl: 36rpx;
+
+
+$cu-radius-none: 0;
+
+$cu-radius-base: 6rpx;
+
+$cu-radius-md: 10rpx;
+
+$cu-radius-lg: 20rpx;
+
+$cu-radius-circle: 50%;
+
+$cu-radius-round: 5000rpx;
+
+
+$cu-space-0: 0;
+
+$cu-space-xs: 10rpx;
+
+$cu-space-sm: 20rpx;
+
+$cu-space-base: 30rpx;
+
+$cu-space-lg: 40rpx;
+
+$cu-space-xl: 50rpx;
+
+
+$cu-text-on-light: var(--cu-text-on-light, #666666);
+
+
+$cu-bg-red-light: var(--cu-bg-red-light, #fadbd9);
+
+$cu-bg-orange-light: var(--cu-bg-orange-light, #fde6d2);
+
+$cu-bg-yellow-light: var(--cu-bg-yellow-light, #fef2ce);
+
+$cu-bg-olive-light: var(--cu-bg-olive-light, #e8f4d9);
+
+$cu-bg-green-light: var(--cu-bg-green-light, #d7f0db);
+
+$cu-bg-cyan-light: var(--cu-bg-cyan-light, #d2f1f0);
+
+$cu-bg-blue-light: var(--cu-bg-blue-light, #cce6ff);
+
+$cu-bg-purple-light: var(--cu-bg-purple-light, #e1d7f0);
+
+$cu-bg-mauve-light: var(--cu-bg-mauve-light, #ebd4ef);
+
+$cu-bg-pink-light: var(--cu-bg-pink-light, #f9d7ea);
+
+$cu-bg-brown-light: var(--cu-bg-brown-light, #ede1d9);
+
+$cu-bg-grey-light: var(--cu-bg-grey-light, #e7ebed);
+
+
+$cu-gradual-red-from: var(--cu-gradual-red-from, #f43f3b);
+
+$cu-gradual-red-to: var(--cu-gradual-red-to, #ec008c);
+
+$cu-gradual-orange-from: var(--cu-gradual-orange-from, #ff9700);
+
+$cu-gradual-orange-to: var(--cu-gradual-orange-to, #ed1c24);
+
+$cu-gradual-purple-from: var(--cu-gradual-purple-from, #9000ff);
+
+$cu-gradual-purple-to: var(--cu-gradual-purple-to, #5e00ff);
+
+/* ---- 阴影色（1 条）---- */
+$cu-shadow-color: var(--cu-shadow-color, rgba(0, 0, 0, 0.1));
+
+
+$cu-z-anchor: 1;
+
+$cu-z-raised: 3;
+
+/* 回到顶部按钮（cu-back-top:86） */
+$cu-z-back-top: 10;
+
+$cu-z-picker: 1000;
+
+$cu-z-navbar: 1024;
+
+$cu-z-custom-bar: 9999;
+
+/* 弹层（cu-dropdown-item:279；同 cu-popup.uvue:37 的 zIndex 默认档 10075，必须高于遮罩 10070） */
+$cu-z-popup: 10075;
+
+/* 通知条与弹层内的浮层（cu-notify:128、cu-dropdown-item:318；值同 cu-notify.uvue 的 zIndex 默认档 10076） */
+$cu-z-notify: 10076;

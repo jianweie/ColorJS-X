@@ -1,0 +1,6 @@
+// 登录令牌契约的唯一定义处，字段全部来自《方案》第七节。
+// accessToken 随业务请求注入 Authorization 头；首轮不支持刷新令牌。
+export type AuthTokens = {
+	accessToken: string
+	expiresIn: number
+}

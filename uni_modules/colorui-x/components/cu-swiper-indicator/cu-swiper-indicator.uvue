@@ -1,0 +1,123 @@
+<template>
+	<view class="cu-swiper-indicator" :class="rootClass" :style="customStyle">
+		<view v-if="indicatorMode == 'line'" class="cu-swiper-indicator__line">
+			<view
+				v-for="(n, index) in indexes"
+				:key="index"
+				class="cu-swiper-indicator__line-segment"
+				:style="segmentStyle(index)"
+			></view>
+		</view>
+		<view v-if="indicatorMode == 'dot'" class="cu-swiper-indicator__dot">
+			<view
+				v-for="(n, index) in indexes"
+				:key="index"
+				class="cu-swiper-indicator__dot-item"
+				:class="dotClass(index)"
+				:style="dotStyle(index)"
+			></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 与 cu-swiper 的父子契约只走 props 下发（length/current/两个色/mode），不用 provide/inject（通道已于 2026-10-27 验收，本件参数全是静态显示值，无隐式状态可传）。
+	const props = defineProps({
+		// 长度
+		length: { type: Number, default: 0 },
+		// 当前索引
+		current: { type: Number, default: 0 },
+		// 指示条激活色
+		indicatorActiveColor: { type: String, default: '' },
+		// 指示条未激活色
+		indicatorInactiveColor: { type: String, default: '' },
+		// 指示条模式
+		indicatorMode: { type: String, default: 'line' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const indexes = computed((): Array<number> => {
+		const arr: Array<number> = []
+		for (let i = 0; i < props.length; i++) {
+			arr.push(i)
+		}
+		return arr
+	})
+
+	// 空串必须整条省略，否则拼出 `background-color:;` 属非法声明
+	function segmentStyle(index: number): string {
+		const c = index == props.current ? props.indicatorActiveColor : props.indicatorInactiveColor
+		if (c == '') { return '' }
+		return 'background-color:' + c + ';'
+	}
+
+	function dotClass(index: number): string {
+		if (index == props.current) { return ' cu-swiper-indicator__dot-item--active' }
+		return ''
+	}
+
+	function dotStyle(index: number): string {
+		const c = index == props.current ? props.indicatorActiveColor : props.indicatorInactiveColor
+		if (c == '') { return '' }
+		return 'background-color:' + c + ';'
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* ============ 根 ============ */
+	.cu-swiper-indicator {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper-indicator__line {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper-indicator__line-segment {
+		width: $cu-space-lg;
+		height: $cu-space-xs;
+		flex-shrink: 0;
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-swiper-indicator__dot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper-indicator__dot-item {
+		width: $cu-space-xs;
+		height: $cu-space-xs;
+		flex-shrink: 0;
+		margin-left: $cu-space-xs;
+		margin-right: $cu-space-xs;
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-swiper-indicator__dot-item--active {
+		width: $cu-space-sm;
+	}
+</style>

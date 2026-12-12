@@ -1,0 +1,53 @@
+<template>
+	<view class="cu-form" :class="rootClass" :style="customStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 结论：本组件当前是「容器 + 契约声明」形态，12 条 props 中除 customStyle/customClass 外全部声明未消费，不猜实现。
+	// 本组件模板无子组件引用 ⇒ 不需要 import（仓内既有件走显式 import，见 cu-cell:38、cu-button:17；demo 页面对外组件才走 easycom autoscan，pages.json:94-100 实测生效）。
+
+	const props = defineProps({
+		// 绑定模型
+		model: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 校验规则
+		rules: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 错误类型
+		errorType: { type: String, default: 'message' },
+		// 是否显示底边框
+		borderBottom: { type: Boolean, default: true },
+		// 标签位置
+		labelPosition: { type: String, default: 'left' },
+		// 标签宽度
+		labelWidth: { type: Number, default: 45 },
+		// 标签对齐方式
+		labelAlign: { type: String, default: 'left' },
+		// 标签样式对象
+		labelStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-form {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+		width: 100%;
+	}
+</style>

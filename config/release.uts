@@ -1,0 +1,47 @@
+import { AppConfig } from '../types/config.uts'
+import { proPasswordAuth } from './pro.uts'
+
+// 正式发包配置（演示后端）。env=prod + dataSource=remote 通过发布门禁。
+// 账号密码登录走框架统一出口；proPasswordAuth 的令牌/有效期路径与后端实际返回一致。
+export const releaseConfig: AppConfig = {
+	project: {
+		id: 'colorjs-x',
+		name: 'ColorJS-X',
+		brand: { primaryColor: '#1677FF' }
+	},
+	env: 'prod',
+	network: {
+		transport: 'rest',
+		baseUrl: 'https://admin.pro.demo.coreshop.cn',
+		timeout: 30000,
+		response: 'business-code',
+		responseMapping: null,
+		dataSource: 'remote'
+	},
+	auth: {
+		mode: 'bearer',
+		provider: 'password',
+		storage: 'local',
+		loginPage: 'pages/auth/login/index',
+		password: proPasswordAuth
+	},
+	router: {
+		publicPages: ['pages/index/index', 'pages/auth/login/index'],
+		protectedPages: ['pages/account/index']
+	},
+	features: {
+		pagination: false,
+		upload: false,
+		analytics: false
+	},
+	observability: {
+		level: 'debug',
+		reporter: 'console'
+	},
+	release: {
+		update: 'off'
+	},
+	ui: {
+		provider: 'builtin'
+	}
+}

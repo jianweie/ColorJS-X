@@ -1,0 +1,128 @@
+<template>
+	<view class="cu-grid-item" :class="rootClass" :style="[customStyle, rootStyle]" @tap.stop="onClick">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 本仓禁 options API / this / provide-inject ⇒ 父的 col / border 由使用者按同值直接传进子件；
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 背景色
+		bgColor: { type: String, default: 'transparent' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' },
+		// 列数
+		col: { type: Number, default: 3 },
+		// 是否显示边框
+		border: { type: Boolean, default: false },
+		// 是否方形
+		square: { type: Boolean, default: false }
+	})
+
+	const emit = defineEmits(['click'])
+
+	// ⇒ 超出 1…5 的 col 不产出宽度类，宽度由使用者 customStyle 承担，不猜数值
+	const colValid = computed((): boolean => {
+		return props.col >= 1 && props.col <= 5
+	})
+
+	const rootClass = computed((): string => {
+		let c = ''
+		if (colValid.value) {
+			c = c + ' col-' + props.col
+			c = c + ' cu-grid-item--w-' + props.col
+			if (props.square) {
+				c = c + ' grid-square__cell grid-square__cell--square-' + props.col
+				c = c + ' cu-grid-item--sq-' + props.col
+			}
+		}
+		if (props.border) { c = c + ' cu-grid-item--border' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const rootStyle = computed((): string => {
+		return 'background-color:' + props.bgColor + ';'
+	})
+
+	function onClick() {
+		emit('click', props.name)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-grid-item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.cu-grid-item--w-1 {
+		width: 100%;
+	}
+
+	.cu-grid-item--w-2 {
+		width: 50%;
+	}
+
+	.cu-grid-item--w-3 {
+		width: 33.33%;
+	}
+
+	.cu-grid-item--w-4 {
+		width: 25%;
+	}
+
+	.cu-grid-item--w-5 {
+		width: 20%;
+	}
+
+	.cu-grid-item--sq-1 {
+		height: 0;
+		padding-bottom: 100%;
+	}
+
+	.cu-grid-item--sq-2 {
+		height: 0;
+		padding-bottom: 50%;
+	}
+
+	.cu-grid-item--sq-3 {
+		height: 0;
+		padding-bottom: 33.33%;
+	}
+
+	.cu-grid-item--sq-4 {
+		height: 0;
+		padding-bottom: 25%;
+	}
+
+	.cu-grid-item--sq-5 {
+		height: 0;
+		padding-bottom: 20%;
+	}
+
+	.cu-grid-item--border {
+		border-right-width: 1px;
+		border-bottom-width: 1px;
+		border-top-width: 0px;
+		border-left-width: 0px;
+		border-style: solid;
+		border-color: $cu-border-light;
+	}
+</style>

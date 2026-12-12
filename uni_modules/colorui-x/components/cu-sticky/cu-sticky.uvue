@@ -1,0 +1,69 @@
+<template>
+	<view class="cu-sticky" :class="rootClass" :style="[customStyle, rootStyle]">
+		<view class="cu-sticky__content">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+
+	const props = defineProps({
+		// 顶部偏移量
+		offsetTop: { type: Number, default: 0 },
+		// 自定义导航栏高度
+		customNavHeight: { type: Number, default: 0 },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 背景色
+		bgColor: { type: String, default: 'transparent' },
+		// 层级
+		zIndex: { type: String, default: '' },
+		// 索引
+		index: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// 定义位置必须排在 rootStyle 之前：uts→Kotlin 的局部函数必须先声明后调用（实测编译报 找不到名称）
+	function uZindex(): string {
+		if (props.zIndex != '') { return props.zIndex }
+		return '970'
+	}
+
+	const rootStyle = computed((): string => {
+		let s = ''
+		if (props.disabled) {
+			s = s + 'position:static;'
+		} else {
+			s = s + 'position:sticky;'
+			s = s + 'top:' + ((props.offsetTop + props.customNavHeight) * 2) + 'rpx;'
+			s = s + 'z-index:' + uZindex() + ';'
+		}
+		s = s + 'background-color:' + props.bgColor + ';'
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-sticky {
+		flex-shrink: 0;
+	}
+
+	.cu-sticky__content {
+		flex-shrink: 0;
+	}
+</style>

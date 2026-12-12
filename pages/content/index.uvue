@@ -1,0 +1,34 @@
+<template>
+	<view class="page">
+		<text class="page__title">公开内容</text>
+		<text>{{ feedback }}</text>
+		<view v-for="(item, index) in items" :key="index" class="card">
+			<text class="card__title">{{ item.title }}</text>
+			<text class="card__summary">{{ item.summary }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { getContent } from '../../api/content.uts'
+	import { ContentItem } from '../../types/content.uts'
+	const items = ref<ContentItem[]>([])
+	const feedback = ref('正在读取内容')
+
+	onLoad(() => {
+		getContent((values: ContentItem[]) => {
+			items.value = values
+			feedback.value = values.length > 0 ? '' : '暂无内容'
+		}, () => {
+			feedback.value = '内容读取失败'
+		})
+	})
+</script>
+
+<style>
+	.page { flex: 1; padding: 20px; }
+	.page__title { font-size: 24px; font-weight: bold; }
+	.card { margin-top: 16px; padding: 16px; background-color: #ffffff; }
+	.card__title { font-size: 17px; font-weight: bold; }
+	.card__summary { margin-top: 8px; color: #666666; }
+</style>

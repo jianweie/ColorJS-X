@@ -1,0 +1,48 @@
+// 为什么用「函数作参数 + 返回 CuTimer」的首选形态：U1 探针 G1 四项全 OK（函数作参数、作返回值、
+// 依赖：Date.now / setTimeout / clearTimeout 均有仓内先例（cu-toast.uvue:106-121、cu-count-to.uvue:106）。
+// 未实测项：无。定时器句柄 0 表示空闲，与 cu-toast.uvue:106 的写法同源。
+
+export type CuTimer = {
+	run: () => void
+	cancel: () => void
+}
+
+// 首次立即执行，wait 窗口内的后续 run 丢弃；cancel 清零窗口（下一次 run 立即执行）。
+export function throttle(fn: () => void, wait: number = 500): CuTimer {
+	let last = 0
+	return {
+		run: (): void => {
+			const now = Date.now()
+			if (last == 0 || now - last >= wait) {
+				last = now
+				fn()
+			}
+		},
+		cancel: (): void => {
+			last = 0
+		}
+	}
+}
+
+// 末次 run 后 wait 毫秒执行；窗口内再次 run 会重置计时；cancel 取消未到点的执行。
+export function debounce(fn: () => void, wait: number = 300): CuTimer {
+	let tid = 0
+	return {
+		run: (): void => {
+			if (tid != 0) {
+				clearTimeout(tid)
+				tid = 0
+			}
+			tid = setTimeout((): void => {
+				tid = 0
+				fn()
+			}, wait)
+		},
+		cancel: (): void => {
+			if (tid != 0) {
+				clearTimeout(tid)
+				tid = 0
+			}
+		}
+	}
+}

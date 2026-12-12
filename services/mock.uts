@@ -1,0 +1,32 @@
+import { ApiResult } from '../types/api.uts'
+
+function mockProfile(): UTSJSONObject {
+	const profile = new UTSJSONObject()
+	profile.set('userName', '演示用户')
+	profile.set('nickname', 'Mock User')
+	return profile
+}
+
+function mockContent(): UTSJSONObject {
+	const first = new UTSJSONObject()
+	first.set('title', 'ColorJS-X 内容起步示例')
+	first.set('summary', '同一份页面代码，通过配置切换账户与内容应用。')
+	const second = new UTSJSONObject()
+	second.set('title', '配置驱动的公开内容')
+	second.set('summary', '匿名应用不需要登录，也不需要配置账户页面。')
+	const items: UTSJSONObject[] = [first, second]
+	const data = new UTSJSONObject()
+	data.set('items', items)
+	return data
+}
+
+export function mockResponse(url: string): ApiResult | null {
+	const route = url.split('?')[0]
+	if (route == '/api/account/profile') {
+		return { code: 0, message: '请求成功', data: mockProfile(), traceId: null }
+	}
+	if (route == '/api/content/list') {
+		return { code: 0, message: '请求成功', data: mockContent(), traceId: null }
+	}
+	return { code: 404, message: '未配置模拟接口：' + url, data: {}, traceId: null }
+}

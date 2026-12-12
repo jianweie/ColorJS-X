@@ -1,0 +1,247 @@
+
+
+
+.flex {
+	display: flex;
+	flex-direction: row;
+}
+
+.flex-direction {
+	flex-direction: column;
+}
+
+.flex-wrap {
+	flex-wrap: wrap;
+}
+
+.flex-sub {
+	flex: 1;
+}
+
+.flex-twice {
+	flex: 2;
+}
+
+.flex-treble {
+	flex: 3;
+}
+
+.basis-xs {
+	flex-basis: 20%;
+}
+
+.basis-sm {
+	flex-basis: 40%;
+}
+
+.basis-df {
+	flex-basis: 50%;
+}
+
+.basis-lg {
+	flex-basis: 60%;
+}
+
+.basis-xl {
+	flex-basis: 80%;
+}
+
+.align-start {
+	align-items: flex-start;
+}
+
+.align-end {
+	align-items: flex-end;
+}
+
+.align-center {
+	align-items: center;
+}
+
+.align-stretch {
+	align-items: stretch;
+}
+
+.self-start {
+	align-self: flex-start;
+}
+
+.self-center {
+	align-self: center;
+}
+
+.self-end {
+	align-self: flex-end;
+}
+
+.self-stretch {
+	align-self: stretch;
+}
+
+.justify-start {
+	justify-content: flex-start;
+}
+
+.justify-end {
+	justify-content: flex-end;
+}
+
+.justify-center {
+	justify-content: center;
+}
+
+.justify-between {
+	justify-content: space-between;
+}
+
+.justify-around {
+	justify-content: space-around;
+}
+
+
+.grid {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+}
+
+.col-1 {
+	width: 100%;
+}
+
+.col-2 {
+	width: 50%;
+}
+
+.col-3 {
+	width: 33.33%;
+}
+
+.col-4 {
+	width: 25%;
+}
+
+.col-5 {
+	width: 20%;
+}
+
+.grid-square {
+	overflow: hidden;
+}
+
+.grid-square__cell {
+	position: relative;
+	overflow: hidden;
+}
+
+.grid-square__cell--square {
+	height: 0;
+	padding-bottom: 100%;
+}
+
+.grid-square__cell--square-1 {
+	height: 0;
+	padding-bottom: 100%;
+}
+
+.grid-square__cell--square-2 {
+	height: 0;
+	padding-bottom: 50%;
+}
+
+.grid-square__cell--square-3 {
+	height: 0;
+	padding-bottom: 33.33%;
+}
+
+.grid-square__cell--square-4 {
+	height: 0;
+	padding-bottom: 25%;
+}
+
+.grid-square__cell--square-5 {
+	height: 0;
+	padding-bottom: 20%;
+}
+
+.grid-square__badge {
+	position: absolute;
+	top: 0;
+	right: 0;
+}
+
+.grid-square__icon {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+.grid-square__fill {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 100%;
+	height: 100%;
+}
+
+
+.fl {
+	align-self: flex-start;
+}
+
+.fr {
+	align-self: flex-end;
+}
+
+.block {
+	align-self: stretch;
+}
+
+.response {
+	width: 100%;
+}
+
+
+/* 本仓新增：绝对铺满 + flex 居中（横向内容） */
+.cu-abs-center {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+/* 本仓新增：绝对铺满 + flex 居中（纵向内容） */
+.cu-abs-center-column {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+}
+
+.cu-relative {
+	position: relative;
+}
+
+/* 本仓新增：不参与伸缩的固定项（配合区块 2 的 col-N 使用，避免子项被 flex 压缩导致宽度百分比失真） */
+.grid__cell-fixed {
+	flex-shrink: 0;
+	flex-grow: 0;
+}

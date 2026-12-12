@@ -1,0 +1,293 @@
+
+@import "token.scss";
+
+
+.text-red { color: $cu-color-red; }
+
+.text-orange { color: $cu-color-orange; }
+
+.text-yellow { color: $cu-color-yellow; }
+
+.text-olive { color: $cu-color-olive; }
+
+.text-green { color: $cu-color-green; }
+
+.text-cyan { color: $cu-color-cyan; }
+
+.text-blue { color: $cu-color-blue; }
+
+.text-purple { color: $cu-color-purple; }
+
+.text-mauve { color: $cu-color-mauve; }
+
+.text-pink { color: $cu-color-pink; }
+
+.text-brown { color: $cu-color-brown; }
+
+.text-grey { color: $cu-color-grey; }
+
+.text-gray { color: $cu-color-gray; }
+
+.text-black { color: $cu-text-main; }
+
+.text-white { color: $cu-color-white; }
+
+
+.bg-red {
+	background-color: $cu-color-red;
+	color: $cu-color-white;
+}
+
+.bg-orange {
+	background-color: $cu-color-orange;
+	color: $cu-color-white;
+}
+
+.bg-yellow {
+	background-color: $cu-color-yellow;
+	color: $cu-text-main;
+}
+
+.bg-olive {
+	background-color: $cu-color-olive;
+	color: $cu-color-white;
+}
+
+.bg-green {
+	background-color: $cu-color-green;
+	color: $cu-color-white;
+}
+
+.bg-cyan {
+	background-color: $cu-color-cyan;
+	color: $cu-color-white;
+}
+
+.bg-blue {
+	background-color: $cu-color-blue;
+	color: $cu-color-white;
+}
+
+.bg-purple {
+	background-color: $cu-color-purple;
+	color: $cu-color-white;
+}
+
+.bg-mauve {
+	background-color: $cu-color-mauve;
+	color: $cu-color-white;
+}
+
+.bg-pink {
+	background-color: $cu-color-pink;
+	color: $cu-color-white;
+}
+
+.bg-brown {
+	background-color: $cu-color-brown;
+	color: $cu-color-white;
+}
+
+.bg-grey {
+	background-color: $cu-color-grey;
+	color: $cu-color-white;
+}
+
+.bg-gray {
+	background-color: $cu-bg-control;
+	color: $cu-text-main;
+}
+
+.bg-black {
+	background-color: $cu-text-main;
+	color: $cu-color-white;
+}
+
+.bg-white {
+	background-color: $cu-color-white;
+	color: $cu-text-on-light;
+}
+
+
+.line-red, .lines-red {
+	border-color: $cu-color-red;
+	color: $cu-color-red;
+}
+
+.line-orange, .lines-orange {
+	border-color: $cu-color-orange;
+	color: $cu-color-orange;
+}
+
+.line-yellow, .lines-yellow {
+	border-color: $cu-color-yellow;
+	color: $cu-color-yellow;
+}
+
+.line-olive, .lines-olive {
+	border-color: $cu-color-olive;
+	color: $cu-color-olive;
+}
+
+.line-green, .lines-green {
+	border-color: $cu-color-green;
+	color: $cu-color-green;
+}
+
+.line-cyan, .lines-cyan {
+	border-color: $cu-color-cyan;
+	color: $cu-color-cyan;
+}
+
+.line-blue, .lines-blue {
+	border-color: $cu-color-blue;
+	color: $cu-color-blue;
+}
+
+.line-purple, .lines-purple {
+	border-color: $cu-color-purple;
+	color: $cu-color-purple;
+}
+
+.line-mauve, .lines-mauve {
+	border-color: $cu-color-mauve;
+	color: $cu-color-mauve;
+}
+
+.line-pink, .lines-pink {
+	border-color: $cu-color-pink;
+	color: $cu-color-pink;
+}
+
+.line-brown, .lines-brown {
+	border-color: $cu-color-brown;
+	color: $cu-color-brown;
+}
+
+.line-grey, .lines-grey {
+	border-color: $cu-color-grey;
+	color: $cu-color-grey;
+}
+
+.line-gray, .lines-gray {
+	border-color: $cu-color-gray;
+	color: $cu-color-gray;
+}
+
+.line-black, .lines-black {
+	border-color: $cu-text-main;
+	color: $cu-text-main;
+}
+
+.line-white, .lines-white {
+	border-color: $cu-color-white;
+	color: $cu-color-white;
+}
+
+
+.bg-red-light {
+	color: $cu-color-red;
+	background-color: $cu-bg-red-light;
+}
+
+.bg-orange-light {
+	color: $cu-color-orange;
+	background-color: $cu-bg-orange-light;
+}
+
+.bg-yellow-light {
+	color: $cu-color-yellow;
+	background-color: $cu-bg-yellow-light;
+}
+
+.bg-olive-light {
+	color: $cu-color-olive;
+	background-color: $cu-bg-olive-light;
+}
+
+.bg-green-light {
+	color: $cu-color-green;
+	background-color: $cu-bg-green-light;
+}
+
+.bg-cyan-light {
+	color: $cu-color-cyan;
+	background-color: $cu-bg-cyan-light;
+}
+
+.bg-blue-light {
+	color: $cu-color-blue;
+	background-color: $cu-bg-blue-light;
+}
+
+.bg-purple-light {
+	color: $cu-color-purple;
+	background-color: $cu-bg-purple-light;
+}
+
+.bg-mauve-light {
+	color: $cu-color-mauve;
+	background-color: $cu-bg-mauve-light;
+}
+
+.bg-pink-light {
+	color: $cu-color-pink;
+	background-color: $cu-bg-pink-light;
+}
+
+.bg-brown-light {
+	color: $cu-color-brown;
+	background-color: $cu-bg-brown-light;
+}
+
+.bg-grey-light {
+	color: $cu-color-grey;
+	background-color: $cu-bg-grey-light;
+}
+
+
+.bg-gradual-red {
+	background-image: linear-gradient(to top right, $cu-gradual-red-from, $cu-gradual-red-to);
+	color: $cu-color-white;
+}
+
+.bg-gradual-orange {
+	background-image: linear-gradient(to top right, $cu-gradual-orange-from, $cu-gradual-orange-to);
+	color: $cu-color-white;
+}
+
+.bg-gradual-green {
+	background-image: linear-gradient(to top right, $cu-color-green, $cu-color-olive);
+	color: $cu-color-white;
+}
+
+.bg-gradual-purple {
+	background-image: linear-gradient(to top right, $cu-gradual-purple-from, $cu-gradual-purple-to);
+	color: $cu-color-white;
+}
+
+.bg-gradual-pink {
+	background-image: linear-gradient(to top right, $cu-gradual-red-to, $cu-color-purple);
+	color: $cu-color-white;
+}
+
+.bg-gradual-blue {
+	background-image: linear-gradient(to top right, $cu-color-blue, $cu-color-cyan);
+	color: $cu-color-white;
+}
+
+
+.bg-shadeTop {
+	background-image: linear-gradient(rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.01));
+	color: $cu-color-white;
+}
+
+.bg-shadeBottom {
+	background-image: linear-gradient(rgba(0, 0, 0, 0.01), rgba(0, 0, 0, 1));
+	color: $cu-color-white;
+}
+
+
+.cu-shadow-warp {
+	box-shadow: 0 0 10rpx $cu-shadow-color;
+}

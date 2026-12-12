@@ -1,0 +1,190 @@
+<template>
+	<view class="cu-custom" :class="rootClass" :style="customStyle">
+		<view class="cu-custom__bar" :class="barClass" :style="barStyle">
+			<view v-if="safeAreaInsetTop" class="cu-custom__status" :style="statusStyle"></view>
+			<view class="cu-custom__inner" :style="innerStyle">
+				<view v-if="isBack" class="cu-custom__action cu-custom__action--left" @tap="onLeftClick">
+					<cu-icon name="cuIcon-back" size="36rpx"></cu-icon>
+					<slot name="backText">
+						<text v-if="backText != ''" class="cu-custom__action__text">{{ backText }}</text>
+					</slot>
+				</view>
+				<view class="cu-custom__content">
+					<slot name="content">
+						<text v-if="title != ''" class="cu-custom__content__text">{{ title }}</text>
+					</slot>
+				</view>
+				<view class="cu-custom__action cu-custom__action--right" @tap="onRightClick">
+					<slot name="right"></slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	//   libs/config/props/navbar.js（height '44px'、bgColor '#ffffff'、safeAreaInsetTop true、placeholder false、autoBack false 等默认值）。
+	// props 契约里的 bgColor / isBack / isCustom / bgImage 与 backText / content 两个 slot 名，取自检索摘要（社区文章与镜像站的组件说明，二手来源，
+	//   ⇒ 高度一律由 props 传入（statusBarHeight），组件内不取系统信息。
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 是否返回
+		isBack: { type: Boolean, default: false },
+		//   + position:absolute + transform:scale(0.5) ⇒ 本仓不可用，声明不消费（附 D 格式，见报告未做项）
+		// 是否自定义
+		isCustom: { type: Boolean, default: false },
+		// 2026-10-27 取消「文字反白」联动：url() 在 App 端不渲染（限制 15），反白会让默认白底上的标题不可见（体检 P2-5）
+		// 背景图片地址
+		bgImage: { type: String, default: '' },
+		// 返回按钮文字
+		backText: { type: String, default: '' },
+		// 标题文字
+		title: { type: String, default: '' },
+		// 状态栏高度
+		statusBarHeight: { type: Number, default: 0 },
+		// 高度
+		height: { type: String, default: '44px' },
+		// 是否适配顶部安全区
+		safeAreaInsetTop: { type: Boolean, default: true },
+		// 是否自动返回
+		autoBack: { type: Boolean, default: false },
+		// 是否固定定位
+		fixed: { type: Boolean, default: true },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['leftClick', 'rightClick'])
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	const barClass = computed((): string => {
+		let c = 'cu-custom__bar'
+		if (!props.fixed) { c = c + ' cu-custom__bar--static' }
+		if (props.bgImage != '') { c = c + ' cu-custom__bar--image' }
+		if (props.bgColor != '') { c = c + ' ' + props.bgColor }
+		return c
+	})
+
+	// 背景图档：只保留 cover/center 两个布局类。App 端 background-image 的 url() 实测不渲染（限制 15），
+	// 因此 2026-10-27 起不再跟随加「反白」修饰类 —— 否则白底（默认 bgColor）上写白字，标题直接不可见（体检 P2-5）。
+	// 需要图文对比度的使用者请自备 bgColor 类名或内容 slot，组件不再猜测底色。
+	const barStyle = computed((): string => {
+		if (props.bgImage != '') { return 'background-image:url(' + props.bgImage + ');' }
+		return ''
+	})
+
+	const statusStyle = computed((): string => {
+		return 'height:' + props.statusBarHeight.toString() + 'px;'
+	})
+
+	const innerStyle = computed((): string => {
+		return 'height:' + props.height + ';'
+	})
+
+	function goBack() {
+		// fail 回调只打诊断日志
+		uni.navigateBack({ fail: () => { cuWarn('[cu-custom] navigateBack 失败（可能已在栈底）') } })
+	}
+
+	function onLeftClick() {
+		emit('leftClick')
+		if (props.autoBack) { goBack() }
+	}
+
+	function onRightClick() {
+		emit('rightClick')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-custom {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+		flex-shrink: 0;
+	}
+
+	.cu-custom__bar {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 100%;
+		z-index: $cu-z-custom-bar;
+		flex-shrink: 0;
+	}
+
+	.cu-custom__bar--static {
+		position: relative;
+	}
+
+	.cu-custom__bar--image {
+		background-size: cover;
+		background-position: center;
+	}
+
+	.cu-custom__status {
+		width: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-custom__inner {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		align-self: stretch;
+	}
+
+	.cu-custom__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-custom__action--left {
+		margin-left: $cu-space-base;
+	}
+
+	.cu-custom__action--right {
+		margin-right: $cu-space-base;
+	}
+
+	.cu-custom__action__text {
+		margin-left: $cu-space-xs;
+		font-size: $cu-font-size-md;
+		color: $cu-text-main;
+	}
+
+	.cu-custom__content {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.cu-custom__content__text {
+		font-size: $cu-font-size-lg;
+		color: $cu-text-main;
+		text-align: center;
+	}
+</style>

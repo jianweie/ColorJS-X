@@ -1,0 +1,405 @@
+<template>
+	<view class="cu-slider" :class="rootClass" :style="customStyle">
+		<view
+			:id="trackId"
+			class="cu-slider__track"
+			:class="trackClass"
+			:style="trackStyle"
+			:hover-class="trackHoverClass"
+			@touchstart="onTouchStart"
+			@touchmove="onTouchMove"
+			@touchend="onTouchEnd"
+		>
+			<view class="cu-slider__bar" :class="barClass" :style="barStyle"></view>
+			<view class="cu-slider__block" :class="blockClass" :style="blockStyle"></view>
+			<view class="cu-slider__rail" :style="railStyle"></view>
+		</view>
+		<text v-if="showValue" class="cu-slider__value">{{ valueText }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { numText } from '../../utils/number.uts'
+	import { fingerX } from '../../utils/touch.uts'
+	// 拖动档：探针③ 2026-10-21 真机判「支持拖动」（touchstart/move/end 全回调、clientX/clientY 有值、一次 200px 拖动 move 回调 327 次、抬手值落在 changedTouches）
+	// 取尺寸只走本仓有先例的唯一通道：uni.getElementById 拿元素再读布局属性。
+	// 　本仓先例：pages/probe/canvas.uvue:27-35（同一 API 取节点并在真机取到非 null 元素）。
+
+	const props = defineProps({
+		// 最小值
+		min: { type: Number, default: 0 },
+		// 最大值
+		max: { type: Number, default: 100 },
+		// 步进值
+		step: { type: Number, default: 1 },
+		// 当前值
+		value: { type: Number, default: 0 },
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 块尺寸
+		blockSize: { type: Number, default: 0 },
+		// 块背景色
+		blockColor: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否显示值
+		showValue: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 兼作轨道节点 id 的派生位（见文件头「取尺寸」段：契约里没有 id/name prop，本仓也没有实例计数器 API，customClass 是契约内唯一的字符串标识位）
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['changing', 'change'])
+
+	// ============ 纯工具函数（必须先于一切调用者） ============
+
+	// 数字转无尾零串走 utils/number.uts 的 numText（体检 P3-1 收敛；收敛时顺带修掉原实现 "50.0" → "50." 的尾点：
+	// 下界原本只有 dot+1，"50.0" 削到只剩小数点前一位就停。UTS 的 String.substring 越界会抛 —— 教训见 cu-code-input:135-141）
+
+	// 小数位数（去尾零后）：规则 6 的「按 step 的小数位数显示」与 min 的小数位取大者
+	function decCount(v: number): number {
+		const s: string = v.toString()
+		const dot = s.indexOf('.')
+		if (dot == -1) { return 0 }
+		let end = s.length
+		while (end > dot + 1 && s.substring(end - 1, end) == '0') {
+			end = end - 1
+		}
+		return end - dot - 1
+	}
+
+	function cleanup(v: number): number {
+		const cardinal = Math.pow(10, 10)
+		return Math.round(v * cardinal) / cardinal
+	}
+
+	function clampNum(v: number, lo: number, hi: number): number {
+		if (v < lo) { return lo }
+		if (v > hi) { return hi }
+		return v
+	}
+
+	// ============ 配置归一（规则 3/4） ============
+
+	// 规则 4：min > max 时以 min 为准、max 视为等于 min
+	function effMax(): number {
+		if (props.max < props.min) { return props.min }
+		return props.max
+	}
+
+	// 规则 3：step 为 0 或负数按 1 处理（警告在 onMounted 打一次，不进这里 —— 这里是高频求值点）
+	function effStep(): number {
+		if (props.step <= 0) { return 1 }
+		return props.step
+	}
+
+	// 规则 4 的后果：滑轨退化为一个点、不可拖动
+	function degenerate(): boolean {
+		return effMax() <= props.min
+	}
+
+	// ============ 步长吸附（规则 2 原文式 + 异常表第 3 行「吸附优先保证端点可达」） ============
+	// 实际值 = min + round((手指位置对应值 − min)/step) × step
+	// step > max − min 不特判：网格只有 {min}，端点补判把右半区让给 max ⇒ 天然只剩 min/max 两个可取值（规则 3 第二句）
+	function snapTo(raw: number): number {
+		const lo = props.min
+		const hi = effMax()
+		if (hi <= lo) { return lo }
+		const sp = effStep()
+		const v = clampNum(raw, lo, hi)
+		if (v >= hi) { return hi }
+		const grid = cleanup(lo + Math.round((v - lo) / sp) * sp)
+		// 末档不足一个 step：v 落在「末档 ↔ max」之间且更接近 max ⇒ 取 max
+		if (hi > grid && (hi - v) < (v - grid)) { return hi }
+		return grid
+	}
+
+	// ============ 值文本（规则 6：整数不带小数点，小数按 step 的小数位数显示） ============
+	function formatValue(v: number): string {
+		let d = decCount(effStep())
+		const dm = decCount(props.min)
+		if (dm > d) { d = dm }
+		if (d <= 0) {
+			// kotlin 侧整值也可能是 Double（"50.0"）⇒ 先 floor 再截尾零，两路都不出点
+			return numText(Math.floor(v))
+		}
+		return v.toFixed(d)
+	}
+
+	// 坐标 → [0,1] 比例：滑块中心恒落在 barWidth×usable + 滑块宽/2（usable = 轨道内容宽 − 滑块宽），故反算要减掉半个滑块
+	function toRatio(clientX: number, left: number, blockPx: number, usable: number): number {
+		if (usable <= 0) { return 0 }
+		let r = (clientX - left - blockPx / 2.0) / usable
+		if (r < 0) { r = 0 }
+		if (r > 1) { r = 1 }
+		return r
+	}
+
+	function warnOnce() {
+		if (props.max < props.min) {
+			cuWarn('[cu-slider] min 大于 max，已把 max 视为等于 min，滑轨退化为一个点且不可拖动。')
+		}
+		if (props.step <= 0) {
+			cuWarn('[cu-slider] step 传入 0 或负数，已按 1 处理。')
+		}
+	}
+
+	// ============ 状态 ============
+
+	// 拖动期内态：拖动中跟手，抬手让位给受控 prop（异常表第 6 行）
+	const inner = ref(snapTo(props.value))
+	const dragging = ref(false)
+	// 轨道几何缓存（px）：0 = 未取到；一次 touchstart 取一次，整段拖动复用（页面纵向滚动不改 left/width）
+	const rectLeft = ref(0)
+	const rectWidth = ref(0)
+
+	// 当前显示值：拖动中用内态，静止用受控 prop 的夹取 + 吸附值
+	function shownValue(): number {
+		if (dragging.value) { return inner.value }
+		return snapTo(props.value)
+	}
+
+	// ============ 派生值 ============
+
+	const rootClass = computed((): string => {
+		let c = 'cu-slider'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 轨道节点标识位：由 customClass 派生（见文件头）；未传时落 default 档 ⇒ 同页多件会共用同一个 id，只第一件取得到几何
+	const trackId = computed((): string => {
+		if (props.customClass != '') { return 'cu-slider-track-' + props.customClass }
+		return 'cu-slider-track-default'
+	})
+
+	// 滑块边长（rpx）：0 哨兵 = 未传 → 40rpx（= 样式段 .cu-slider__block 的 $cu-space-lg 同值档；两处必须同源，改一边要同步另一边）
+	const blockRpx = computed((): number => {
+		if (props.blockSize > 0) { return props.blockSize }
+		return 40
+	})
+
+	// 0..1 的填充比例：由值反算，与 toRatio() 严格互逆
+	const fillRatio = computed((): number => {
+		const lo = props.min
+		const hi = effMax()
+		if (hi <= lo) { return 0 }
+		let r = (shownValue() - lo) / (hi - lo)
+		if (r < 0) { r = 0 }
+		if (r > 1) { r = 1 }
+		return r
+	})
+
+	// 轨道（含触摸带）的底色 = 未激活轨道色：传值走内联，空串落类档（规则 10）；padding 让出滑块宽（见 blockStyle 注释）
+	const trackClass = computed((): string => {
+		if (props.inactiveColor != '') { return 'cu-slider__track--custom' }
+		return 'cu-slider__track--default'
+	})
+
+	const trackStyle = computed((): string => {
+		let s = 'padding-right:' + blockRpx.value.toString() + 'rpx;'
+		if (props.inactiveColor != '') { s = s + 'background-color:' + props.inactiveColor + ';' }
+		return s
+	})
+
+	// 已激活段：宽度用 flex-grow 比例（不是百分比）——
+	// 百分比宽度在 flex 行里按「内容宽」解析，而内容宽 = 轨道宽 − padding-right，本件的 usable 恰好就是这个值，
+	// 用 flex-grow:r / flex-grow:(1−r) 让 kotlin 侧自己去分 usable，比把 usable 再换算一次更不容易错，且首帧不需要几何（取量只在 touchstart 发生）。
+	const barStyle = computed((): string => {
+		let s = 'flex-grow:' + numText(fillRatio.value) + ';flex-basis:0;flex-shrink:0;'
+		if (props.activeColor != '') { s = s + 'background-color:' + props.activeColor + ';' }
+		return s
+	})
+
+	const railStyle = computed((): string => {
+		return 'flex-grow:' + numText(1.0 - fillRatio.value) + ';flex-basis:0;flex-shrink:0;'
+	})
+
+	// 滑块：尺寸必须内联（blockSize 是运行时值，规则 10 判其单位为 rpx），形状与默认色交类档
+	const blockStyle = computed((): string => {
+		let s = 'width:' + blockRpx.value.toString() + 'rpx;height:' + blockRpx.value.toString() + 'rpx;flex-shrink:0;'
+		if (props.blockColor != '') { s = s + 'background-color:' + props.blockColor + ';' }
+		return s
+	})
+
+	// 禁用态三档类（规则 5）：轨道保持未激活色，已激活段与滑块改用禁用色档（档位取色理由见样式段）
+	const barClass = computed((): string => {
+		if (props.disabled) { return 'cu-slider__bar--disabled' }
+		return ''
+	})
+
+	const blockClass = computed((): string => {
+		if (props.disabled) { return 'cu-slider__block--disabled' }
+		return ''
+	})
+
+	const trackHoverClass = computed((): string => {
+		if (props.disabled) { return '' }
+		if (degenerate()) { return '' }
+		return 'cu-slider__track--hover'
+	})
+
+	const valueText = computed((): string => {
+		return formatValue(shownValue())
+	})
+
+	// 交互总闸：disabled（M-09）与 min>max（规则 4「不可拖动」）时三个 touch 处理函数全部原样返回 ⇒ 不吸附、不改内态、不发任何事件
+	function interactive(): boolean {
+		return !props.disabled && !degenerate()
+	}
+
+	// ============ 触摸链路（形参类型标注与 touches/changedTouches 取字段写法逐字照 pages/probe/touch.uvue:38-71） ============
+
+	// UniTouch.clientX 本身是 number（:10）⇒ 不再写 as number；写成 any 会在 kotlin 侧报「找不到名称」（轮 77 对 picker-view 实测，探针页 :36-37 同注）。
+	// 取法本体在 utils/touch.uts（体检 P3-1 收敛：本件与 cu-swipe-action-item / cu-index-list 三处逐字相同）。
+
+	// 取轨道几何：走 uni.getElementById 这条有先例的通道；取不到节点或宽度为 0 ⇒ 判「本仓通道拿不到需要的量」，
+	function measureTrack(): boolean {
+		const el = uni.getElementById(trackId.value)
+		if (el == null) {
+			cuWarn('[cu-slider] uni.getElementById 取不到轨道节点（id=' + trackId.value + '），本次触摸不响应')
+			return false
+		}
+		const rect = el.getBoundingClientRect()
+		if (rect.width <= 0) {
+			cuWarn('[cu-slider] 轨道宽度为 0，本次触摸不响应')
+			return false
+		}
+		rectLeft.value = rect.left
+		rectWidth.value = rect.width
+		return true
+	}
+
+	// 一次触摸 → 内态值：先保证有几何，再把手指 x 反算成比例、映射进 [min,max]、吸附
+	function moveInner(e: UniTouchEvent): boolean {
+		const x = fingerX(e)
+		if (x < 0) { return false }
+		if (rectWidth.value <= 0) {
+			if (!measureTrack()) { return false }
+		}
+		const blockPx = uni.rpx2px(blockRpx.value)
+		const usable = rectWidth.value - blockPx
+		if (usable <= 0) { return false }
+		const ratio = toRatio(x, rectLeft.value, blockPx, usable)
+		inner.value = snapTo(props.min + ratio * (effMax() - props.min))
+		return true
+	}
+
+	function onTouchStart(e: UniTouchEvent) {
+		if (!interactive()) { return }
+		// 按下即跟手（M-08 拖动全程跟手 + 点滑块原地不动都依赖这条）。
+		// touchstart 不发事件：规则 7 原文把 @changing 限定为「拖动过程中」，规则 8 要求点击只发一次 @change 且不发 @changing，
+		dragging.value = true
+		moveInner(e)
+	}
+
+	function onTouchMove(e: UniTouchEvent) {
+		if (!interactive()) { return }
+		// 每个 touchmove 回调发一次（探针③ 实测一次 200px 拖动回调 327 次 ⇒ 每次一次 emit + 一次取量判定，性能项见交付报告）
+		if (moveInner(e)) {
+			emit('changing', inner.value)
+		}
+	}
+
+	function onTouchEnd(e: UniTouchEvent) {
+		if (!interactive()) { return }
+		// 先落内态再放 dragging：抬手发的是最终值，且 dragging 一置 false 显示就交回受控 prop（异常表第 6 行）
+		const moved = moveInner(e)
+		dragging.value = false
+		if (moved) {
+			emit('change', inner.value)
+		}
+	}
+
+	// 规则 1：value 越界传入 ⇒ 夹到边界并触发 @change。
+	watch((): number => props.value, (v: number) => {
+		if (v < props.min) {
+			emit('change', props.min)
+		} else if (v > effMax()) {
+			emit('change', effMax())
+		}
+	})
+
+	onMounted((): void => {
+		warnOnce()
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-slider {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		align-self: stretch;
+	}
+
+	.cu-slider__track {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		height: $cu-space-xl;
+		border-radius: $cu-radius-round;
+	}
+
+	/* 未激活轨道默认档（传色时改挂 --custom 并由内联给色，类档不残留） */
+	.cu-slider__track--default {
+		background-color: $cu-border-dark;
+	}
+
+	/* 按下态：hover-class 只在可交互档挂上（分支见 trackHoverClass）；0.85 沿用本仓既成自定值（cu-button:225 区段与 cu-code:256 的 --hover 同档），不引新色值 */
+	.cu-slider__track--hover {
+		opacity: 0.85;
+	}
+
+	.cu-slider__bar {
+		display: flex;
+		flex-direction: row;
+		height: $cu-space-xs;
+		background-color: $cu-color-blue;
+		border-radius: $cu-radius-round;
+	}
+
+	/* ============ 未激活余量：只吃剩余宽度，透明 = 透出滑轨底色 ============ */
+	.cu-slider__rail {
+		display: flex;
+		flex-direction: row;
+		height: $cu-space-xs;
+	}
+
+	.cu-slider__block {
+		display: flex;
+		flex-direction: row;
+		width: $cu-space-lg;
+		height: $cu-space-lg;
+		border-radius: $cu-radius-circle;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-slider__value {
+		flex-shrink: 0;
+		margin-left: $cu-space-xs;
+		font-size: $cu-font-size-base;
+		color: $cu-text-main;
+	}
+
+	.cu-slider__bar--disabled {
+		background-color: $cu-color-grey;
+	}
+
+	.cu-slider__block--disabled {
+		background-color: $cu-color-grey;
+	}
+</style>

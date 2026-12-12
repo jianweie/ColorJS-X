@@ -1,0 +1,12 @@
+// ColorJS-X 内置多语言运行时（极简版，不依赖 colorui-x）。
+// 只保留「当前语言」的最小占位，业务页面未消费多语言时也能安全初始化。
+// 若需要完整内置文案多语言，接入 colorui-x 组件库后在 App.uvue 改用其 store/locale.uts。
+
+import { ref } from 'vue'
+
+export const cjsLocale = ref<string>('zh-Hans')
+
+export function initLocale(): void {
+	// 内置版固定中文，不做系统语言探测；完整实现见 colorui-x 的 store/locale.uts。
+	cjsLocale.value = 'zh-Hans'
+}

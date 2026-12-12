@@ -1,0 +1,209 @@
+<template>
+	<view class="cu-swipe-action-item" :class="rootClass" :style="customStyle">
+		<view class="cu-swipe-action-item__content" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+			<slot></slot>
+		</view>
+		<view v-if="opened" class="cu-swipe-action-item__right">
+			<slot name="button">
+				<view v-for="(item, index) in optionItems" :key="index" class="cu-swipe-action-item__button" :style="buttonAlign(item)" @tap="onButtonTap(index)">
+					<view class="cu-swipe-action-item__button__wrapper" :style="wrapperStyle(item)">
+						<cu-icon v-if="iconOf(item) != ''" :name="iconOf(item)"></cu-icon>
+						<text v-if="textOf(item) != ''" class="cu-swipe-action-item__button__text" :style="textStyle(item)">{{ textOf(item) }}</text>
+					</view>
+				</view>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { fingerX } from '../../utils/touch.uts'
+	// ⚠️ 限制 34（2026-10-27 体检 P2-12 复述）：手指在这层上斜向拖动时**页面仍会跟着滚** —— App 端的滚动由原生滚动容器的手势识别器接管，
+	//   不经过 JS 事件链，`@touchmove.stop.prevent` 也拦不住（实测见 限制说明第 34 条）。要在 App 端锁住页面，只能由使用侧在页面级关滚动
+	import CuIcon from '../cu-icon/cu-icon.uvue'
+
+	const props = defineProps({
+		// 是否显示
+		show: { type: Boolean, default: false },
+		// 名称
+		name: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否自动关闭
+		autoClose: { type: Boolean, default: true },
+		// 阈值
+		threshold: { type: Number, default: 20 },
+		// 选项数组
+		options: { type: Array, default: (): UTSJSONObject[] => [] },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'open', 'close'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-swipe-action-item'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// props.options 声明为 `type: Array` ⇒ uts 侧元素静态类型是 Any?，传给下面 UTSJSONObject 形参会被 kotlin 拒
+	// （同 cu-action-sheet 的实测报错，_logs/compile-wave2-04.log）。收口办法沿用本仓先例 cu-swiper.uvue:140 的 `as UTSJSONObject`。
+	const optionItems = computed((): UTSJSONObject[] => {
+		const out: UTSJSONObject[] = []
+		for (const it of props.options) { out.push(it as UTSJSONObject) }
+		return out
+	})
+
+	function styleOf(item: UTSJSONObject): UTSJSONObject {
+		const s = item['style']
+		if (s == null) { return {} }
+		return s as UTSJSONObject
+	}
+
+	function strOf(s: UTSJSONObject, key: string): string {
+		const v = s[key]
+		if (v == null) { return '' }
+		return '' + v
+	}
+
+	function textOf(item: UTSJSONObject): string {
+		return strOf(item, 'text')
+	}
+
+	function iconOf(item: UTSJSONObject): string {
+		return strOf(item, 'icon')
+	}
+
+	function buttonAlign(item: UTSJSONObject): string {
+		const r = styleOf(item)['borderRadius']
+		if (r != null) { return 'align-items:center;' }
+		return 'align-items:stretch;'
+	}
+
+	// 底色缺省不写内联 → 由样式类给 $cu-border-dark（就近取档，见 <style> 段注），避开 <script> 段 hex
+	function wrapperStyle(item: UTSJSONObject): string {
+		const s = styleOf(item)
+		let out = ''
+		const bg = strOf(s, 'backgroundColor')
+		if (bg != '') { out = out + 'background-color:' + bg + ';' }
+		const rd = strOf(s, 'borderRadius')
+		if (rd != '') { out = out + 'border-radius:' + rd + ';padding:0;' } else { out = out + 'padding:0 30rpx;' }
+		return out
+	}
+
+	function textStyle(item: UTSJSONObject): string {
+		const s = styleOf(item)
+		let out = ''
+		const c = strOf(s, 'color')
+		if (c != '') { out = out + 'color:' + c + ';' }
+		const f = strOf(s, 'fontSize')
+		if (f != '') { out = out + 'font-size:' + f + ';line-height:' + f + ';' }
+		return out
+	}
+
+	function onButtonTap(index: number) {
+		const payload: UTSJSONObject = { index: index, name: props.name }
+		emit('click', payload)
+	}
+
+	// 坐标取法走 utils/touch.uts 的 fingerX（体检 P3-1 收敛：本件与 cu-slider / cu-index-list 三处逐字相同）。
+	// 参数必须显式标 UniTouchEvent —— 写 any 时 kotlin 侧取不到 touches 成员（T4-A 轮 77 实测）。
+	// clientX 与本件不测节点无关：只用「同一次拖动内两帧的差值」，不换算绝对位置（坐标系口径见 限制说明第 28 条）。
+
+	// ① props.show 变化经下方 watch 下发覆盖内态；② 手势只改内态并上抛 open/close。
+	// ⇒ 使用侧若要「滑开后再由页面关闭」，需把 show 绑到自身状态并在 @open/@close 里回填，否则页面手上的 show 与内态会分叉。
+	const opened = ref(props.show)
+
+	// 本轮拖动的起点 x（-1 = 本轮不响应：disabled，或起笔取不到坐标）；非响应式局部量用 let，先例 cu-rate.uvue:83-86
+	let startX = -1
+
+	// 切档并只在真的换档时上抛（同一档重复判定不重复发事件）
+	function setOpen(next: boolean) {
+		if (opened.value == next) { return }
+		opened.value = next
+		if (next) { emit('open') } else { emit('close') }
+	}
+
+	function onTouchStart(e: UniTouchEvent) {
+		startX = props.disabled ? -1 : fingerX(e)
+	}
+
+	function judgeMove(e: UniTouchEvent) {
+		if (startX < 0) { return }
+		const x = fingerX(e)
+		if (x < 0) { return }
+		const dx = startX - x
+		if (dx >= props.threshold) { setOpen(true) }
+		if (dx <= -props.threshold) { setOpen(false) }
+	}
+
+	function onTouchMove(e: UniTouchEvent) {
+		judgeMove(e)
+	}
+
+	function onTouchEnd(e: UniTouchEvent) {
+		judgeMove(e)
+		startX = -1
+	}
+
+	watch((): boolean => props.show, (n: boolean) => {
+		if (n != opened.value) { opened.value = n }
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-swipe-action-item {
+		display: flex;
+		flex-direction: row;
+		align-self: stretch;
+		align-items: stretch;
+		flex-shrink: 0;
+	}
+
+	.cu-swipe-action-item__content {
+		flex: 1;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-swipe-action-item__right {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+		flex-shrink: 0;
+	}
+
+	.cu-swipe-action-item__button {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-swipe-action-item__button__wrapper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 0 $cu-space-base;
+		background-color: $cu-border-dark;
+	}
+
+	.cu-swipe-action-item__button__text {
+		color: $cu-color-white;
+		font-size: $cu-font-size-md;
+		text-align: center;
+	}
+</style>

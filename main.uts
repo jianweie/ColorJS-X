@@ -1,0 +1,16 @@
+import App from './App.uvue'
+import { createSSRApp } from 'vue'
+import { appConfig } from './config/app.uts'
+import { validateCurrentConfig } from './config/app.uts'
+import { token } from './stores/auth.uts'
+import { installRouterGuard } from './router/guard.uts'
+
+export function createApp() {
+	const errors = validateCurrentConfig()
+	if (errors.length > 0) throw new Error(errors.join('; '))
+	if (appConfig.auth.mode == 'bearer') token()
+	installRouterGuard()
+	console.log('ColorJS-X ready, project=' + appConfig.project.id)
+	const app = createSSRApp(App)
+	return { app }
+}

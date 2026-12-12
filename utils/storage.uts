@@ -1,0 +1,48 @@
+// ColorJS-X 内置本地存储薄封装（不依赖 colorui-x）。
+// 为什么不用泛型：强类型分档编译期同样安全，且不给未知行为留口子。
+// 为什么字符串档要判空串：`getStorageSync` 抽缺失键可能返回非 null 空串，故 null 与空串两条都回落 fallback。
+// 对象档只承诺「JSON.stringify 能序列化的标量/嵌套 JSON」，class 实例会被序列化成空对象。
+
+export function setStorageString(key: string, value: string): void {
+	uni.setStorageSync(key, value)
+}
+
+export function getStorageString(key: string, fallback: string = ''): string {
+	try {
+		const raw = uni.getStorageSync(key)
+		if (raw == null) {
+			return fallback
+		}
+		const s = raw.toString()
+		if (s == '') {
+			return fallback
+		}
+		return s
+	} catch (e) {
+		return fallback
+	}
+}
+
+export function setStorageObject(key: string, value: UTSJSONObject): void {
+	uni.setStorageSync(key, JSON.stringify(value))
+}
+
+export function getStorageObject(key: string): UTSJSONObject | null {
+	try {
+		const raw = uni.getStorageSync(key)
+		if (raw == null) {
+			return null
+		}
+		const s = raw.toString()
+		if (s == '') {
+			return null
+		}
+		return JSON.parseObject(s)
+	} catch (e) {
+		return null
+	}
+}
+
+export function removeStorage(key: string): void {
+	uni.removeStorageSync(key)
+}

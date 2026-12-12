@@ -1,0 +1,87 @@
+<template>
+	<view class="cu-line" :class="rootClass" :style="[customStyle, lineStyle]"></view>
+</template>
+
+<script setup lang="uts">
+	const props = defineProps({
+		// 主色，写入内联样式
+		color: { type: String, default: '#d6d7d9' },
+		// 长度
+		length: { type: String, default: '100%' },
+		// 方向
+		direction: { type: String, default: 'row' },
+		// 是否细边框
+		hairline: { type: Boolean, default: true },
+		// 外边距
+		margin: { type: Number, default: 0 },
+		// 是否虚线
+		dashed: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-line'
+		if (props.direction == 'row') {
+			if (props.dashed) { c = c + ' cu-line--row-dashed' } else { c = c + ' cu-line--row-solid' }
+		} else {
+			if (props.dashed) { c = c + ' cu-line--col-dashed' } else { c = c + ' cu-line--col-solid' }
+		}
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// 空串保护照 Ccu-tag:80 同法：色值为空时不拼出 `border-color:;` / `background-color:;` 这类非法声明
+	const lineStyle = computed((): string => {
+		let s = 'margin:' + (props.margin * 2).toString() + 'rpx;'
+		if (props.direction == 'row') { s = s + 'width:' + props.length + ';' } else { s = s + 'height:' + props.length + ';' }
+		if (props.color != '') {
+			if (props.dashed) { s = s + 'border-color:' + props.color + ';' } else { s = s + 'background-color:' + props.color + ';' }
+		}
+		return s
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-line {
+		flex-shrink: 0;
+	}
+
+	/* ============ 横向：实线 = 1px 高底色块；线条本体高度即视觉高度 ============ */
+	.cu-line--row-solid {
+		height: 1px;
+	}
+
+	.cu-line--row-dashed {
+		height: 0;
+		border-top-width: 0px;
+		border-right-width: 0px;
+		border-bottom-width: 1px;
+		border-left-width: 0px;
+		border-style: dashed;
+	}
+
+	/* ============ 竖向：实线 = 1px 宽底色块 ============ */
+	.cu-line--col-solid {
+		width: 1px;
+	}
+
+	/* ============ 竖向：虚线走左边描边，余下三边同样显式 0px ============ */
+	.cu-line--col-dashed {
+		width: 0;
+		border-top-width: 0px;
+		border-right-width: 0px;
+		border-bottom-width: 0px;
+		border-left-width: 1px;
+		border-style: dashed;
+	}
+</style>

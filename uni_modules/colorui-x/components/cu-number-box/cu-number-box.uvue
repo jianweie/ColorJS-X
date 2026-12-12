@@ -1,0 +1,439 @@
+<template>
+	<view class="cu-number-box" :class="rootClass" :style="[customStyle]">
+		<view v-if="showMinus" :class="minusClass" :style="minusBoxStyle" hover-class="cu-number-box__minus--hover" :hover-stay-time="150"
+			@tap.stop="onMinusTap" @longpress="onMinusLongPress" @touchend="stopRepeat" @touchcancel="stopRepeat">
+			<slot name="minus">
+				<text :class="minusTextClass" :style="minusSymbolStyle">−</text>
+			</slot>
+		</view>
+		<view class="cu-input" :style="wrapperStyle">
+			<slot name="input">
+				<input class="cu-number-box__input" :class="inputClass" :style="inputStyle" v-model="currentValue"
+					type="number" :disabled="inputDisabled"
+					@focus="onFocus" @blur="onBlur" @confirm="onConfirm" />
+			</slot>
+		</view>
+		<view v-if="showPlus" :class="plusClass" :style="plusBoxStyle" hover-class="cu-number-box__plus--hover" :hover-stay-time="150"
+			@tap.stop="onPlusTap" @longpress="onPlusLongPress" @touchend="stopRepeat" @touchcancel="stopRepeat">
+			<slot name="plus">
+				<text :class="plusTextClass" :style="plusSymbolStyle">+</text>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { numText } from '../../utils/number.uts'
+	// 　:286（change，载荷 { value, name }）、:296（overlimit，载荷方向串 minus|plus）、:301（$emit(type) ⇒ minus / plus 两条无载荷）。共 7 条。
+
+	const props = defineProps({
+		// 名称
+		name: { type: String, default: '' },
+		// 当前值
+		value: { type: Number, default: 0 },
+		// 最小值
+		min: { type: Number, default: 1 },
+		// 最大值
+		max: { type: Number, default: 900719254740991 },
+		// 步进值
+		step: { type: Number, default: 1 },
+		// 是否整数
+		integer: { type: Boolean, default: false },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 是否禁用输入
+		disabledInput: { type: Boolean, default: false },
+		// 是否异步切换
+		asyncChange: { type: Boolean, default: false },
+		// 输入框宽度
+		inputWidth: { type: Number, default: 70 },
+		// 是否显示减号
+		showMinus: { type: Boolean, default: true },
+		// 是否显示加号
+		showPlus: { type: Boolean, default: true },
+		// 小数位数
+		decimalLength: { type: Number, default: -1 },
+		// 是否长按
+		longPress: { type: Boolean, default: true },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 按钮尺寸
+		buttonSize: { type: Number, default: 30 },
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 光标与键盘间距
+		cursorSpacing: { type: Number, default: 100 },
+		// 是否禁用加号
+		disablePlus: { type: Boolean, default: false },
+		// 是否禁用减号
+		disableMinus: { type: Boolean, default: false },
+		// 图标样式对象
+		iconStyle: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'input', 'blur', 'focus', 'overlimit', 'minus', 'plus'])
+
+	const DIGITS = '0123456789'
+
+	// 数字转显示串走 utils/number.uts 的 numText（体检 P3-1 收敛前是本文件内的同名函数）：
+	// UTS 的 number 在 Kotlin 侧可能是 Double，`1.0.toString()` 带尾零 → 收掉
+
+	function filterText(s: string): string {
+		let out = ''
+		for (let i = 0; i < s.length; i++) {
+			const ch = s.charAt(i)
+			if (DIGITS.indexOf(ch) != -1 || ch == '.' || ch == '-') { out = out + ch }
+		}
+		if (props.integer) {
+			const dot = out.indexOf('.')
+			if (dot != -1) { out = out.substring(0, dot) }
+		}
+		return out
+	}
+
+	// 文本 → 数值：parseFloat + isNaN 判定（先例 cu-badge:100-107），空串/非法一律 NaN 由调用方走回退档
+	function parseText(s: string): number {
+		return parseFloat(filterText(s))
+	}
+
+	function clampNum(v: number): number {
+		return Math.max(Math.min(props.max, v), props.min)
+	}
+
+	function roundPrec(v: number): number {
+		const cardinal = Math.pow(10, 10)
+		return Math.round(v * cardinal) / cardinal
+	}
+
+	function formatValue(v: number): string {
+		if (props.decimalLength >= 0) { return v.toFixed(props.decimalLength) }
+		return numText(v)
+	}
+
+	function effStep(): number {
+		let s = props.step
+		if (s <= 0) { return 1 }
+		if (props.integer) {
+			s = Math.floor(s)
+			if (s < 1) { s = 1 }
+		}
+		return s
+	}
+
+	const currentValue = ref('')
+	const lastValue = ref(0)
+	let timerId: number = 0
+
+	// —— 事件对象拿不到 ⇒ 焦点态在本件无逻辑用途，仅转发（同 cu-input 的 focused 只服务 clearable，本件无 clearable，不设状态）
+
+	const minusDisabled = computed((): boolean => {
+		return props.disabled || props.disableMinus || lastValue.value <= props.min
+	})
+
+	const plusDisabled = computed((): boolean => {
+		return props.disabled || props.disablePlus || lastValue.value >= props.max
+	})
+
+	const inputDisabled = computed((): boolean => {
+		return props.disabled || props.disabledInput
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-number-box'
+		if (props.disabled) { c = c + ' cu-number-box--disabled' }
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const minusClass = computed((): string => {
+		let c = 'cu-number-box__minus'
+		if (minusDisabled.value) { c = c + ' cu-number-box__minus--disabled' }
+		return c
+	})
+
+	const plusClass = computed((): string => {
+		let c = 'cu-number-box__plus'
+		if (plusDisabled.value) { c = c + ' cu-number-box__plus--disabled' }
+		return c
+	})
+
+	const minusTextClass = computed((): string => {
+		let c = 'cu-number-box__symbol'
+		if (minusDisabled.value) { c = c + ' cu-number-box__symbol--disabled' }
+		return c
+	})
+
+	const plusTextClass = computed((): string => {
+		let c = 'cu-number-box__symbol'
+		if (plusDisabled.value) { c = c + ' cu-number-box__symbol--disabled' }
+		return c
+	})
+
+	function boxStyle(disabledBtn: boolean): string {
+		const d: string = (props.buttonSize * 2).toString() + 'rpx'
+		let s = 'width:' + d + ';height:' + d + ';'
+		if (!disabledBtn && props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		return s
+	}
+
+	const minusBoxStyle = computed((): string => boxStyle(minusDisabled.value))
+	const plusBoxStyle = computed((): string => boxStyle(plusDisabled.value))
+
+	const wrapperStyle = computed((): string => {
+		return 'height:' + (props.buttonSize * 2).toString() + 'rpx;'
+	})
+
+	const inputStyle = computed((): string => {
+		let s = 'width:' + (props.inputWidth * 2).toString() + 'rpx;height:' + (props.buttonSize * 2).toString() + 'rpx;'
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		if (props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
+		return s
+	})
+
+	const inputClass = computed((): string => {
+		let c = 'cu-number-box__input'
+		if (inputDisabled.value) { c = c + ' cu-number-box__input--disabled' }
+		return c
+	})
+
+	const minusSymbolStyle = computed((): string => {
+		if (minusDisabled.value || props.color == '') { return '' }
+		return 'color:' + props.color + ';'
+	})
+
+	const plusSymbolStyle = computed((): string => {
+		if (plusDisabled.value || props.color == '') { return '' }
+		return 'color:' + props.color + ';'
+	})
+
+	function changePayload(disp: string): UTSJSONObject {
+		const payload: UTSJSONObject = { value: disp, name: props.name }
+		return payload
+	}
+
+	function commitValue(nv: number): void {
+		const disp = formatValue(nv)
+		if (!props.asyncChange) {
+			lastValue.value = nv
+			currentValue.value = disp
+			emit('input', disp)
+		}
+		emit('change', changePayload(disp))
+	}
+
+	function step(type: string): void {
+		if (type == 'minus') {
+			if (minusDisabled.value) {
+				emit('overlimit', 'minus')
+				return
+			}
+			commitValue(clampNum(roundPrec(lastValue.value - effStep())))
+			emit('minus')
+		} else {
+			if (plusDisabled.value) {
+				emit('overlimit', 'plus')
+				return
+			}
+			commitValue(clampNum(roundPrec(lastValue.value + effStep())))
+			emit('plus')
+		}
+	}
+
+	function stopRepeat(): void {
+		if (timerId != 0) {
+			clearInterval(timerId)
+			timerId = 0
+		}
+	}
+
+	function startRepeat(type: string): void {
+		stopRepeat()
+		timerId = setInterval((): void => {
+			if (type == 'minus' ? minusDisabled.value : plusDisabled.value) {
+				stopRepeat()
+				return
+			}
+			step(type)
+		}, 100)
+	}
+
+	function onMinusTap(): void {
+		stopRepeat()
+		step('minus')
+	}
+
+	function onPlusTap(): void {
+		stopRepeat()
+		step('plus')
+	}
+
+	function onMinusLongPress(): void {
+		if (!props.longPress) { return }
+		step('minus')
+		startRepeat('minus')
+	}
+
+	function onPlusLongPress(): void {
+		if (!props.longPress) { return }
+		step('plus')
+		startRepeat('plus')
+	}
+
+	// 值有变化才回抛 input/change（两值相等门，先例 Ccu-input:122-127），回退文本但值未变时不发 change
+	function commitInput(): void {
+		const raw = parseText(currentValue.value)
+		let nv = lastValue.value
+		if (!isNaN(raw)) { nv = clampNum(raw) }
+		const changed = nv != lastValue.value
+		const disp = formatValue(nv)
+		lastValue.value = nv
+		currentValue.value = disp
+		if (changed) {
+			emit('input', disp)
+			emit('change', changePayload(disp))
+		}
+	}
+
+	function onFocus(): void {
+		emit('focus')
+	}
+
+	function onBlur(): void {
+		commitInput()
+		emit('blur', currentValue.value)
+	}
+
+	function onConfirm(): void {
+		commitInput()
+	}
+
+	function reCheck(): void {
+		const nv = clampNum(lastValue.value)
+		lastValue.value = nv
+		const disp = formatValue(nv)
+		if (disp != currentValue.value) { currentValue.value = disp }
+	}
+
+	watch((): number => props.min, (n: number) => { reCheck() })
+	watch((): number => props.max, (n: number) => { reCheck() })
+	watch((): boolean => props.integer, (n: boolean) => { reCheck() })
+	watch((): number => props.decimalLength, (n: number) => { reCheck() })
+
+	watch((): number => props.value, (n: number) => {
+		const nv = clampNum(n)
+		const disp = formatValue(nv)
+		if (disp == currentValue.value && nv == lastValue.value) { return }
+		lastValue.value = nv
+		currentValue.value = disp
+		if (nv != n) {
+			emit('input', disp)
+			emit('change', changePayload(disp))
+		}
+	})
+
+	onMounted((): void => {
+		const nv = clampNum(props.value)
+		lastValue.value = nv
+		currentValue.value = formatValue(nv)
+		if (nv != props.value) {
+			emit('change', changePayload(formatValue(nv)))
+		}
+		if (props.step <= 0) {
+			cuWarn('[cu-number-box] step 传入 0 或负数，已按 1 处理')
+		}
+	})
+
+	onUnmounted((): void => {
+		stopRepeat()
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-number-box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.cu-number-box--disabled {
+		opacity: 0.6;
+	}
+
+	.cu-number-box__minus,
+	.cu-number-box__plus {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 60rpx;
+		height: 60rpx;
+		background-color: $cu-bg-control;
+	}
+
+	.cu-number-box__minus {
+		border-top-left-radius: $cu-radius-base;
+		border-bottom-left-radius: $cu-radius-base;
+	}
+
+	.cu-number-box__plus {
+		border-top-right-radius: $cu-radius-base;
+		border-bottom-right-radius: $cu-radius-base;
+	}
+
+	.cu-number-box__minus--hover,
+	.cu-number-box__plus--hover {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-number-box__minus--disabled,
+	.cu-number-box__plus--disabled {
+		background-color: $cu-bg-skeleton;
+	}
+
+	.cu-number-box__symbol {
+		font-size: $cu-font-size-lg;
+		font-weight: bold;
+		color: $cu-text-main;
+	}
+
+	.cu-number-box__symbol--disabled {
+		color: $cu-border-dark;
+	}
+
+	.cu-input {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		padding-left: 4rpx;
+		padding-right: 4rpx;
+		margin-left: 4rpx;
+		margin-right: 4rpx;
+	}
+
+	.cu-number-box__input {
+		font-size: $cu-font-size-md;
+		text-align: center;
+		color: $cu-text-main;
+		background-color: $cu-bg-control;
+	}
+
+	.cu-number-box__input--disabled {
+		color: $cu-text-placeholder;
+		background-color: $cu-bg-skeleton;
+	}
+</style>

@@ -1,0 +1,27 @@
+import { AppConfig } from '../types/config.uts'
+
+export function normalizeRoute(url: string): string {
+	let route = url.split('?')[0].split('#')[0]
+	if (route.startsWith('/')) route = route.substring(1)
+	if (route.endsWith('/')) route = route.substring(0, route.length - 1)
+	return route
+}
+
+export function needAuth(config: AppConfig, url: string): boolean {
+	if (config.auth.mode != 'bearer') return false
+	return config.router.protectedPages.indexOf(normalizeRoute(url)) >= 0
+}
+
+export function isLoginPage(config: AppConfig, url: string): boolean {
+	return normalizeRoute(url) == normalizeRoute(config.auth.loginPage)
+}
+
+export function resolveReturnTarget(config: AppConfig, pendingTarget: string): string {
+	const route = normalizeRoute(pendingTarget)
+	if (route.startsWith('pages/') && needAuth(config, route)) {
+		return pendingTarget.startsWith('/') ? pendingTarget : '/' + pendingTarget
+	}
+	if (config.router.protectedPages.length > 0) return '/' + config.router.protectedPages[0]
+	if (config.router.publicPages.length > 0) return '/' + config.router.publicPages[0]
+	return '/pages/index/index'
+}

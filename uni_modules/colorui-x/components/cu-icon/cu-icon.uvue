@@ -1,0 +1,47 @@
+<template>
+	<text v-if="nameValid" :class="'cu-icon ' + name" :style="'font-size:' + size + ';color:' + color">{{ glyph }}</text>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { cuIconGlyph, cuIconNames } from '../../utils/icon-codepoints.uts'
+	// 契约：props 仅 name / size / color；name 取带 cuIcon- 前缀的全名并原样作类名输出（与 theme/icon.css 的 296 个选择器 1:1）；无 emits、无对外方法。
+	// 字形走节点文本而不是 content 伪元素：蒸汽模式不支持伪元素，所以码点在这里按 name 查 utils/icon-codepoints.uts（构建派生物，勿手改）。
+	// 私有区码点在字体未加载时于 App 端直接不显形（不画豆腐块，T0-1 第 12 项）⇒ 「清单外的名字」与「字体没加载」两档都表现为空白，判读时以字体是否加载为准。
+	const props = defineProps({
+		// 图标名称，对应内置图标名
+		name: {
+			type: String,
+			required: true
+		},
+		// 图标显示尺寸，作为字号样式值
+		size: {
+			type: String,
+			default: '28px'
+		},
+		// 图标颜色，作为文字颜色样式值
+		color: {
+			type: String,
+			default: '#333333'
+		}
+	})
+
+	const nameValid = ref(true)
+	const glyph = ref('')
+
+	// name 不在 296 清单内 → 渲染空 + cuWarn 告警；不做「猜最接近的」
+	watchEffect(() => {
+		const valid = cuIconNames.indexOf(props.name) != -1
+		nameValid.value = valid
+		glyph.value = valid ? cuIconGlyph(props.name) : ''
+		if (!valid) {
+			cuWarn('[cu-icon] name "' + props.name + '" 不在 296 个图标清单内，渲染空')
+		}
+	})
+</script>
+
+<style>
+	.cu-icon {
+		font-family: cuIcon;
+	}
+</style>

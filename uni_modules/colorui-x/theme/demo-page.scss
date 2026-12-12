@@ -1,0 +1,269 @@
+
+/* ==================
+        卡片 / 卡头 / 舞台（demo 详情页与试玩台同套外壳）
+ ==================== */
+
+.cux-card {
+	display: flex;
+	flex-direction: column;
+	background-color: $cu-bg-surface;
+	border-radius: $cu-radius-lg;
+	margin: 0 $cu-space-base $cu-space-sm $cu-space-base;
+	padding-bottom: $cu-space-xs;
+}
+
+.cux-sec {
+	display: flex;
+	flex-direction: row;
+	/* 卡头标题可能换行（cu-upload / cu-swiper 等长标题），圆点必须留在第一行：
+	   居中会把圆点压到第二行行首，看起来像第二行的项目符号 */
+	align-items: flex-start;
+	padding: $cu-space-sm $cu-space-sm $cu-space-xs $cu-space-sm;
+}
+
+/* 卡头色点：12rpx 圆点，替代旧的 6rpx 竖条（竖条在多行标题下会拉成整条，圆点不随行高变形） */
+.cux-sec__bar {
+	width: 12rpx;
+	height: 12rpx;
+	flex-shrink: 0;
+	/* 与标题首行中线对齐（30rpx 字号、首行盒约 42rpx ⇒ 圆点顶距 10rpx 时中线落在 16rpx） */
+	margin-top: $cu-space-xs;
+	margin-right: $cu-space-xs;
+	border-radius: $cu-radius-circle;
+	background-color: $cu-color-grey;
+}
+
+/* 五类配色与组件目录页组头一一对应（基础元素蓝 / 表单绿 / 反馈与弹层橙 / 导航紫 / 数据展示青） */
+.cux-sec__bar--blue {
+	background-color: $cu-color-blue;
+}
+
+.cux-sec__bar--green {
+	background-color: $cu-color-green;
+}
+
+.cux-sec__bar--orange {
+	background-color: $cu-color-orange;
+}
+
+.cux-sec__bar--purple {
+	background-color: $cu-color-purple;
+}
+
+.cux-sec__bar--cyan {
+	background-color: $cu-color-cyan;
+}
+
+/* 标题沿用各页原有类，本类补齐页面本地规则被删后丢失的那部分：字号、正文色、加粗。
+   字号/色取原 `.demo__section__title` 的 $cu-font-size-md / $cu-text-main（删规则前实测值）；
+   缺了 color 会落回默认黑字，暗色下压在深底上不可读。
+   flex-shrink 让长标题在横排里正常回行。 */
+.cux-sec__t {
+	font-size: $cu-font-size-md;
+	font-weight: bold;
+	color: $cu-text-main;
+	flex-shrink: 1;
+}
+
+/* 舞台：组件演示区的统一底。卡片内左右缩进与外距在这里给，页面不再各写一套。
+   内距 30rpx 对齐对比稿 `.pro .stage` 的 15.6px；条目间距靠真实的 `.cux-sec__gap` 节点
+   （对比稿用 `.stage > * + *`，本仓禁关系选择器，故落成间隔节点）。 */
+.cux-sec__stage {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	background-color: $cu-bg-skeleton;
+	border-radius: $cu-radius-md;
+	margin: 0 $cu-space-sm;
+	padding: $cu-space-base;
+}
+
+/* 舞台内相邻演示条目之间的留白：对比稿 10.4px = 20rpx */
+.cux-sec__gap {
+	height: $cu-space-sm;
+	flex-shrink: 0;
+}
+
+/* ==================
+        页头（标题 / 链路 pill / 一句话说明 / 页尾长文本 / 透明直通壳）
+ ==================== */
+
+.demo__head {
+	display: flex;
+	flex-direction: column;
+	padding: $cu-space-lg $cu-space-base $cu-space-sm;
+}
+
+.demo__title {
+	font-size: $cu-font-size-xl;
+	font-weight: bold;
+	color: $cu-text-main;
+}
+
+.cux-pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 6rpx $cu-space-xs;
+	border-radius: $cu-radius-base;
+	background-color: $cu-bg-control;
+}
+
+.cux-pill__t {
+	font-size: $cu-font-size-xs;
+	color: $cu-text-main;
+}
+
+.demo__sub {
+	margin-top: $cu-space-xs;
+	font-size: $cu-font-size-sm;
+	color: $cu-text-placeholder;
+}
+
+/* 页尾「取值与事件」卡的长文本：自带左右内距，进舞台会叠加，故各页把它当卡脚直接挂卡片下 */
+.demo__note {
+	margin-top: $cu-space-xs;
+	padding: 0 $cu-space-sm;
+	font-size: $cu-font-size-xs;
+	color: $cu-text-placeholder;
+}
+
+/* 透明直通壳：供各页删除本地重名规则后继承（页面里原本就靠它给小节分组） */
+.demo__section {
+	display: flex;
+	flex-direction: column;
+}
+
+/* ==================
+       B 展厅卡片版式（2026-11-06 试点：cu-button，视觉方向稿的 B 栏）
+       与上方 `.demo__head` / `.cux-sec__bar` 并存，不改原有类 ⇒ 未试点的页面观感零变化。
+       铺开时由试点页逐页替换，全部换完再删旧的一组。
+ ==================== */
+
+/* 页头横排：左「标题 + 一句话说明」，右「链路 pill」。
+   对比稿用 `justify-content: space-between`，这里保留；左栏 flex-grow 让长说明正常换行、
+   pill 始终贴右。App 端不支持 flex 简写，一律长写。 */
+.demo__hd {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	justify-content: space-between;
+	padding: $cu-space-lg $cu-space-base $cu-space-sm;
+}
+
+.demo__hd__main {
+	display: flex;
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 1;
+}
+
+.demo__hd__side {
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	margin-left: $cu-space-xs;
+	/* 与标题首行中线对齐；pill 自身高 20rpx 字 + 上下 6rpx ⇒ 顶距 4rpx 时中线落在标题行中部 */
+	margin-top: 4rpx;
+}
+
+/* 链路标识：浅蓝底蓝字，对应对比稿 `.b .pill`（#cce6ff / #0081ff）。
+   旧 `.cux-pill` 是灰底深字，本类只给试点页用，避免 91 页同时变色。 */
+.demo__pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 6rpx $cu-space-xs;
+	border-radius: $cu-radius-base;
+	background-color: $cu-bg-blue-light;
+}
+
+.demo__pill__t {
+	font-size: $cu-font-size-xs;
+	font-weight: bold;
+	color: $cu-color-blue;
+}
+
+/* 卡头编号：替代灰圆点的序号载体（对比稿 `.b .num`）。
+   圆点在 91 页里没有信息量；编号既承担序号，又把卡头标题解放成纯分类词。
+   高度靠 padding 撑到与标题首行视觉居中，故不再单独给 margin-top。 */
+.cux-sec__num {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	margin-right: $cu-space-xs;
+	padding: 4rpx $cu-space-xs;
+	border-radius: $cu-radius-base;
+	background-color: $cu-bg-blue-light;
+}
+
+.cux-sec__num__t {
+	font-size: $cu-font-size-xs;
+	font-weight: bold;
+	color: $cu-color-blue;
+}
+
+/* 卡头右侧变体数（对比稿 `.b .ch .n`）。`margin-left: auto` 把它推到行尾，
+   标题换行时仍停在首行右端，不跟着下沉。 */
+.cux-sec__n {
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: $cu-space-xs;
+	font-size: $cu-font-size-xs;
+	color: $cu-color-gray;
+}
+
+/* 卡脚说明（对比稿 `.b .ft`：0 15.6px 15.6px）。
+   底部只给 20rpx，余下 10rpx 由 `.cux-card` 的 padding-bottom 补齐 = 30rpx ≈ 15.6px，
+   这样不必改动 91 页共用的 `.cux-card`。
+   2026-11-06 第二轮：卡脚升为「三段卡的下段」，头顶多一条分隔线，故补上内距；
+   上内距只给 10rpx —— 舞台自带 20rpx 下外边距，相加 32rpx 已够，给 20rpx 会松。 */
+.cux-card__ft {
+	padding: $cu-space-xs $cu-space-base $cu-space-sm;
+	font-size: $cu-font-size-xs;
+	color: $cu-text-placeholder;
+	line-height: 1.5;
+}
+
+/* ==================
+       三段卡（2026-11-06 第二轮，按截图意见：卡头 / 演示区 / 备注并为一张卡，
+       段间用真实横线节点分隔）
+       —— 只新增，`.cux-sec` / `.cux-card` / `.cux-sec__stage` 一字未动 ⇒ 其余 90 页零变化。
+       结构：`.cux-card__hd` + `.cux-card__sep` + `.cux-card__bd` + `.cux-card__sep` + `.cux-card__ft`
+ ==================== */
+
+/* 上段：编号 + 标题 + 右侧变体数。2026-11-06 用户要求三者**在同一条水平线上居中**，
+   故 align-items 由 flex-start 改 center；此页标题均单行，编号胶囊与右侧「N 变体」不会错位。
+   下内距只给 10rpx：下方是横线，横线到灰块之间由 `.cux-card__bd` 自己的 20rpx 上外边距承担，
+   两处相加才是「标题 → 演示区」的 30rpx 呼吸，避免叠加成 50rpx。 */
+.cux-card__hd {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: $cu-space-base $cu-space-base $cu-space-xs;
+}
+
+/* 段间分隔线。画法受本文件头部约束 1 限制：App 端单边 border 会被补画成四边，
+   故用真实节点铺色块，不用 `border-top`。
+   不写 width、不写 margin ⇒ 自动吃满卡片内容宽（`.cux-card` 无左右 padding），横线直达卡片两边。
+   色取 $cu-border-light(#eee)：2026-11-06 第一版用 #ddd 被用户判「太深」，且此时中段已内缩回
+   圆角舞台（见 `.cux-card__bd`），横线上下都是白底，#eee 在白底上清晰但不抢戏。 */
+.cux-card__sep {
+	flex-shrink: 0;
+	height: 2rpx;
+	background-color: $cu-border-light;
+}
+
+/* 中段：演示区。**保持原来内嵌舞台的样子**（浅灰底 + 圆角 + 左右内缩），只额外补上下 20rpx 间隙，
+   让灰块与上下两条横线不贴死。2026-11-06 第一版曾把灰底拉满整卡宽（去 margin、去圆角），
+   用户明确否掉：「我只是让你加两根线，中间的颜色不要拉满整个中间部分」——不要再改成铺满。 */
+.cux-card__bd {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	background-color: $cu-bg-skeleton;
+	border-radius: $cu-radius-md;
+	margin: $cu-space-sm $cu-space-sm;
+	padding: $cu-space-base;
+}

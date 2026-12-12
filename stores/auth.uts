@@ -1,0 +1,160 @@
+// 登录态唯一入口。状态用 vue 的 ref，持久化只调基础库存储薄封装。
+// 到期用登录当轮算出的绝对毫秒判定，重启后按原值恢复且不续期；
+// 基础库读取封装把「异常」与「键缺失」同回落（storage.uts:24-26），故本模块只承诺当前进程内的清理保证。
+import { ref } from 'vue'
+import { AuthTokens } from '../types/auth.uts'
+import { setStorageString, getStorageString, removeStorage } from '../utils/storage.uts'
+
+const KEY_ACCESS = 'accessToken'
+const KEY_EXPIRES = 'expiresIn'
+const KEY_EXPIRES_AT = 'expiresAt'
+const MAX_SAFE_VALUE = 9007199254740991
+const DIGITS = '0123456789'
+
+export const accessState = ref<string>('')
+export const expiresState = ref<number>(0)
+
+let expiresAtMs: number = 0
+let epoch: number = 0
+let restoreAllowed: boolean = true
+
+function hasTokenText(value: string): boolean {
+	return value.trim().length > 0
+}
+
+// 十进制非负整数字符串的唯一入口：非法一律 −1，含前导零、符号、空白、尾随字符与舍入差异
+function parseStoredInteger(raw: string): number {
+	if (raw == '0') return 0
+	if (raw.length == 0) return -1
+	if (DIGITS.indexOf(raw.substring(0, 1)) < 1) return -1
+	for (let i = 1; i < raw.length; i++) {
+		if (DIGITS.indexOf(raw.substring(i, i + 1)) < 0) return -1
+	}
+	const value = parseInt(raw)
+	if (!Number.isFinite(value)) return -1
+	if (Math.floor(value) != value) return -1
+	if (value > MAX_SAFE_VALUE) return -1
+	if (value.toString() != raw) return -1
+	return value
+}
+
+function installSession(accessToken: string, seconds: number, atMs: number): void {
+	accessState.value = accessToken
+	expiresState.value = seconds
+	expiresAtMs = atMs
+	epoch = epoch + 1
+	restoreAllowed = false
+}
+
+function resetMemory(): void {
+	accessState.value = ''
+	expiresState.value = 0
+	expiresAtMs = 0
+	epoch = epoch + 1
+	restoreAllowed = false
+}
+
+export function logout(): void {
+	try {
+		removeStorage(KEY_ACCESS)
+	} catch (e) {
+		try {
+			setStorageString(KEY_ACCESS, '')
+		} catch (e2) {}
+	}
+	resetMemory()
+	try {
+		removeStorage(KEY_EXPIRES)
+	} catch (e3) {}
+	try {
+		removeStorage(KEY_EXPIRES_AT)
+	} catch (e4) {}
+}
+
+export function login(tokens: AuthTokens): boolean {
+	const accessToken = tokens.accessToken
+	if (!hasTokenText(accessToken)) return false
+	const seconds = tokens.expiresIn
+	if (!Number.isFinite(seconds)) return false
+	if (Math.floor(seconds) != seconds) return false
+	if (seconds < 0 || seconds > MAX_SAFE_VALUE) return false
+	const now = Date.now()
+	let atMs = 0
+	if (seconds > 0) {
+		const computed = now + seconds * 1000
+		if (!Number.isFinite(computed)) return false
+		if (Math.floor(computed) != computed) return false
+		if (computed > MAX_SAFE_VALUE || computed <= now) return false
+		atMs = computed
+	}
+	// 写序固定为「摘令牌 → 秒数 → 到期毫秒 → 落令牌」：令牌最后写，中途失败时磁盘上不会留下无令牌的半份会话
+	try {
+		removeStorage(KEY_ACCESS)
+		setStorageString(KEY_EXPIRES, seconds.toString())
+		setStorageString(KEY_EXPIRES_AT, atMs.toString())
+		setStorageString(KEY_ACCESS, accessToken)
+	} catch (e5) {
+		logout()
+		return false
+	}
+	installSession(accessToken, seconds, atMs)
+	return true
+}
+
+export function token(): string {
+	if (accessState.value != '') {
+		if (expiresAtMs > 0 && Date.now() >= expiresAtMs) {
+			logout()
+			return ''
+		}
+		return accessState.value
+	}
+	if (!restoreAllowed) return ''
+	const saved = getStorageString(KEY_ACCESS, '')
+	const storedAt = getStorageString(KEY_EXPIRES_AT, '')
+	if (saved == '') {
+		// 没有令牌却留下到期元数据属不可恢复残留；读取异常回落空串同样按残缺处理
+		if (storedAt != '' || getStorageString(KEY_EXPIRES, '') != '') logout()
+		return ''
+	}
+	// 全空白令牌与空串都算未登录，脏数据须先清盘再返回，避免 isLogin 误判为真
+	if (!hasTokenText(saved)) {
+		logout()
+		return ''
+	}
+	// 有效期必须明确保存：缺失或读取回落不能当 '0'，否则残缺会话会被恢复成无本地到期限制
+	const seconds = parseStoredInteger(getStorageString(KEY_EXPIRES, ''))
+	if (seconds < 0) {
+		logout()
+		return ''
+	}
+	if (seconds == 0) {
+		// 无本地到期规则：只接受到期键缺失、空或 '0'，其余组合按损坏处理
+		if (storedAt != '' && storedAt != '0') {
+			logout()
+			return ''
+		}
+		installSession(saved, 0, 0)
+		return saved
+	}
+	const restoredAt = parseStoredInteger(storedAt)
+	if (restoredAt <= 0) {
+		logout()
+		return ''
+	}
+	if (Date.now() >= restoredAt) {
+		logout()
+		return ''
+	}
+	installSession(saved, seconds, restoredAt)
+	return saved
+}
+
+export function isLogin(): boolean {
+	return token() != ''
+}
+
+// 会话代号只在内存递增，用于区分同一令牌的不同次登录；不读盘，供请求侧判旧响应
+export function sessionEpoch(): number {
+	return epoch
+}

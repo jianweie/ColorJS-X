@@ -1,0 +1,350 @@
+<template>
+	<view class="cu-parse" :class="rootClass" :style="customStyle" @tap="onTap">
+		<slot v-if="content == ''"></slot>
+		<rich-text v-else class="cu-parse__nodes" :nodes="renderContent"></rich-text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	//   或 APP-PLUS-NVUE 的 web-view 桥（:8），两条路径在 uni-app x 均无实测依据（uts 里能否 require 一份 js 解析库、web-view 能否 evalJs 均未核实）
+	//   → nodes 类型 any、`uniPlatform.app.android.unixVer = "3.9+"`（本仓编译器 5.26 覆盖）；描述原文「富文本。可渲染文字样式、图片、超链接。支持部分HTML标签」，
+	//   具体标签/样式白名单该 schema 未列出 → 属需真机验证项，见报告。
+	const props = defineProps({
+		// 背景色
+		bgColor: { type: String, default: '' },
+		// 内容文字
+		content: { type: String, default: '' },
+		// 是否复制链接
+		copyLink: { type: Boolean, default: true },
+		// 域名
+		domain: { type: String, default: '' },
+		// 错误图片
+		errorImg: { type: String, default: '' },
+		// 是否懒加载
+		lazyLoad: { type: Boolean, default: false },
+		// 加载图片
+		loadingImg: { type: String, default: '' },
+		// 是否暂停视频
+		pauseVideo: { type: Boolean, default: true },
+		// 预览图片地址
+		previewImg: { type: Boolean, default: true },
+		// 是否滚动表格
+		scrollTable: { type: Boolean, default: false },
+		// 是否可选中
+		selectable: { type: Boolean, default: false },
+		// 是否设置标题
+		setTitle: { type: Boolean, default: true },
+		// 是否显示图片菜单
+		showImgMenu: { type: Boolean, default: true },
+		// 标签样式对象
+		tagStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 是否使用锚点
+		useAnchor: { type: Boolean, default: false },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['tap'])
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// #ifdef WEB
+	// ===== WEB 侧 HTML 白名单消毒（仅 WEB 编译；APP-ANDROID 分支不存在本段，直通行为不变）=====
+	// 为什么只在 WEB 做：H5 的 `<rich-text>` 走 innerHTML，`content` 直送等价于把字符串当 HTML 执行
+	// 口径：标签/属性双白名单 + URL 协议判定，**不是**完整 HTML5 解析器；H5 站内容仍须为第一方可信内容。
+	// 标签面取 rich-text 文档的受支持集合；其余标签只丢标签留文本，另有一小撮「连内容一起丢」。
+	const CU_ALLOW_TAGS: string[] = ['a', 'abbr', 'b', 'blockquote', 'br', 'code', 'col', 'colgroup', 'dd', 'del', 'div', 'dl', 'dt', 'em', 'fieldset', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins', 'label', 'legend', 'li', 'ol', 'p', 'q', 'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul']
+	const CU_DROP_CONTENT_TAGS: string[] = ['script', 'style', 'iframe', 'object', 'embed', 'noscript', 'template', 'svg', 'math', 'title', 'textarea', 'select', 'option', 'frame', 'frameset', 'applet', 'xmp', 'plaintext']
+	const CU_VOID_TAGS: string[] = ['br', 'hr', 'img', 'col']
+	const CU_ALLOW_ATTRS: string[] = ['class', 'style', 'href', 'src', 'alt', 'title', 'width', 'height', 'colspan', 'rowspan', 'align', 'valign', 'border', 'cellpadding', 'cellspacing', 'target', 'rel', 'color', 'size', 'face', 'bgcolor', 'background']
+	const CU_URL_ATTRS: string[] = ['href', 'src', 'background']
+
+	function cuInList(list: string[], v: string): boolean {
+		for (let i = 0; i < list.length; i++) {
+			if (list[i] == v) return true
+		}
+		return false
+	}
+
+	function cuIsSpace(c: string): boolean {
+		return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
+	}
+
+	function cuIsNameChar(c: string): boolean {
+		const code = c.charCodeAt(0)
+		return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || c == '-' || c == '_'
+	}
+
+	// 找标签闭合的 '>'（跳过引号内的 '>'），找不到返回 -1
+	function cuFindTagEnd(s: string, from: number): number {
+		let quote = ''
+		let i = from
+		while (i < s.length) {
+			const c = s.charAt(i)
+			if (quote != '') {
+				if (c == quote) quote = ''
+			} else if (c == '"' || c == '\'') {
+				quote = c
+			} else if (c == '>') {
+				return i
+			}
+			i++
+		}
+		return -1
+	}
+
+	// 解数字实体与几个能拆分协议的具名实体（URL 判定前用，不改变输出文本）
+	function cuDecodeEntities(s: string): string {
+		let out = ''
+		let i = 0
+		while (i < s.length) {
+			const ch = s.charAt(i)
+			if (ch != '&') {
+				out += ch
+				i++
+				continue
+			}
+			const semi = s.indexOf(';', i + 1)
+			if (semi < 0 || semi - i > 10) {
+				out += ch
+				i++
+				continue
+			}
+			const body = s.substring(i + 1, semi)
+			let code = 0
+			if (body == 'colon') {
+				code = 58
+			} else if (body == 'tab') {
+				code = 9
+			} else if (body == 'newline') {
+				code = 10
+			} else if (body.indexOf('#x') == 0 || body.indexOf('#X') == 0) {
+				const hex = body.substring(2).toLowerCase()
+				let ok = hex != ''
+				let v = 0
+				for (let j = 0; j < hex.length; j++) {
+					const c = hex.charAt(j)
+					const h = c.charCodeAt(0)
+					let d = -1
+					if (h >= 48 && h <= 57) d = h - 48
+					else if (h >= 97 && h <= 102) d = h - 87
+					else ok = false
+					if (d >= 0) v = v * 16 + d
+				}
+				code = ok ? v : 0
+			} else if (body.indexOf('#') == 0) {
+				const dec = body.substring(1)
+				let ok = dec != ''
+				let v = 0
+				for (let j = 0; j < dec.length; j++) {
+					const h = dec.charAt(j).charCodeAt(0)
+					if (h >= 48 && h <= 57) v = v * 10 + (h - 48)
+					else ok = false
+				}
+				code = ok ? v : 0
+			}
+			if (code > 0 && code < 1114112) {
+				out += String.fromCharCode(code)
+			} else {
+				out += s.substring(i, semi + 1)
+			}
+			i = semi + 1
+		}
+		return out
+	}
+
+	// 协议判定：解实体 + 去空白与控制字符后看前缀
+	function cuIsDangerousUrl(v: string): boolean {
+		const s = cuDecodeEntities(v).toLowerCase()
+		let norm = ''
+		for (let i = 0; i < s.length; i++) {
+			const c = s.charAt(i)
+			const code = c.charCodeAt(0)
+			if (code > 32 && code != 127) norm += c
+		}
+		if (norm.indexOf('javascript:') == 0) return true
+		if (norm.indexOf('vbscript:') == 0) return true
+		if (norm.indexOf('data:') == 0) return true
+		return false
+	}
+
+	function cuIsDangerousStyle(v: string): boolean {
+		const s = v.toLowerCase()
+		return s.indexOf('javascript:') >= 0 || s.indexOf('vbscript:') >= 0 || s.indexOf('expression(') >= 0 || s.indexOf('data:text/html') >= 0
+	}
+
+	function cuEscapeAttr(v: string): string {
+		let out = ''
+		for (let i = 0; i < v.length; i++) {
+			const c = v.charAt(i)
+			if (c == '"') out += '&quot;'
+			else if (c == '<') out += '&lt;'
+			else if (c == '>') out += '&gt;'
+			else out += c
+		}
+		return out
+	}
+
+	// 从 from 起找「匹配的 </name ...>」结束位置，返回 '>' 之后的下标；找不到返回 -1
+	// 逐位比对而非整串 toLowerCase：避免非 ASCII 大小写折叠改变长度导致下标错位
+	function cuFindCloseTag(s: string, from: number, name: string): number {
+		const needle = '</' + name
+		const len = needle.length
+		let i = from
+		while (i + len <= s.length) {
+			if (s.substring(i, i + len).toLowerCase() == needle) {
+				const gt = s.indexOf('>', i + len)
+				return gt < 0 ? -1 : gt + 1
+			}
+			i++
+		}
+		return -1
+	}
+
+	function cuSanitizeHtml(input: string): string {
+		if (input == '') return ''
+		let out = ''
+		let i = 0
+		const n = input.length
+		while (i < n) {
+			const lt = input.indexOf('<', i)
+			if (lt < 0) {
+				out += input.substring(i)
+				break
+			}
+			out += input.substring(i, lt)
+			if (input.substring(lt, lt + 4) == '<!--') {
+				const endC = input.indexOf('-->', lt + 4)
+				i = endC < 0 ? n : endC + 3
+				continue
+			}
+			const tagEnd = cuFindTagEnd(input, lt + 1)
+			if (tagEnd < 0) {
+				out += input.substring(lt)
+				break
+			}
+			const raw = input.substring(lt + 1, tagEnd)
+			let p = 0
+			let closing = false
+			if (raw.length > 0 && raw.charAt(0) == '/') {
+				closing = true
+				p = 1
+			}
+			while (p < raw.length && cuIsSpace(raw.charAt(p))) p++
+			let name = ''
+			while (p < raw.length) {
+				const c = raw.charAt(p)
+				if (!cuIsNameChar(c)) break
+				name += c
+				p++
+			}
+			const lname = name.toLowerCase()
+			if (lname == '') {
+				i = tagEnd + 1
+				continue
+			}
+			if (cuInList(CU_DROP_CONTENT_TAGS, lname)) {
+				if (closing) {
+					i = tagEnd + 1
+				} else {
+					const after = cuFindCloseTag(input, tagEnd + 1, lname)
+					i = after < 0 ? n : after
+				}
+				continue
+			}
+			if (!cuInList(CU_ALLOW_TAGS, lname)) {
+				i = tagEnd + 1
+				continue
+			}
+			if (closing) {
+				out += '</' + lname + '>'
+				i = tagEnd + 1
+				continue
+			}
+			let attrs = ''
+			while (p < raw.length) {
+				while (p < raw.length && cuIsSpace(raw.charAt(p))) p++
+				if (p >= raw.length) break
+				if (raw.charAt(p) == '/') {
+					p++
+					continue
+				}
+				let aname = ''
+				while (p < raw.length) {
+					const c = raw.charAt(p)
+					if (c == '=' || c == '/' || cuIsSpace(c)) break
+					aname += c
+					p++
+				}
+				if (aname == '') {
+					p++
+					continue
+				}
+				while (p < raw.length && cuIsSpace(raw.charAt(p))) p++
+				let aval = ''
+				if (p < raw.length && raw.charAt(p) == '=') {
+					p++
+					while (p < raw.length && cuIsSpace(raw.charAt(p))) p++
+					if (p < raw.length && (raw.charAt(p) == '"' || raw.charAt(p) == '\'')) {
+						const q = raw.charAt(p)
+						p++
+						const vstart = p
+						while (p < raw.length && raw.charAt(p) != q) p++
+						aval = raw.substring(vstart, p)
+						if (p < raw.length) p++
+					} else {
+						const vstart = p
+						while (p < raw.length && !cuIsSpace(raw.charAt(p))) p++
+						aval = raw.substring(vstart, p)
+					}
+				}
+				const lattr = aname.toLowerCase()
+				if (!cuInList(CU_ALLOW_ATTRS, lattr)) continue
+				if (cuInList(CU_URL_ATTRS, lattr) && cuIsDangerousUrl(aval)) continue
+				if (lattr == 'style' && cuIsDangerousStyle(aval)) continue
+				attrs += ' ' + lattr + '="' + cuEscapeAttr(aval) + '"'
+			}
+			out += '<' + lname + attrs + '>'
+			i = tagEnd + 1
+		}
+		return out
+	}
+	// #endif
+
+	const renderContent = computed((): string => {
+		// #ifdef WEB
+		return cuSanitizeHtml(props.content)
+		// #endif
+		// #ifndef WEB
+		return props.content
+		// #endif
+	})
+
+	function onTap() {
+		emit('tap')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-parse {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+	.cu-parse__nodes {
+		width: 100%;
+		flex-shrink: 0;
+	}
+</style>

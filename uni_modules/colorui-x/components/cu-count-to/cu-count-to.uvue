@@ -1,0 +1,168 @@
+<template>
+	<text :class="rootClass" :style="[customStyle, rootStyle]">{{ displayText }}</text>
+</template>
+
+<script setup lang="uts">
+	// ⚠️ setInterval / clearInterval / Date.now() / number.toFixed / String.substring / onMounted / onUnmounted 在本仓组件内零先例 → 全列需真机验证项。
+	const props = defineProps({
+		// 起始值
+		startVal: { type: Number, default: 0 },
+		// 结束值
+		endVal: { type: Number, default: 0 },
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 2000 },
+		// 是否自动播放
+		autoplay: { type: Boolean, default: true },
+		// 小数位数
+		decimals: { type: Number, default: 0 },
+		// 是否使用缓动
+		useEasing: { type: Boolean, default: true },
+		// 小数位数
+		decimal: { type: String, default: '.' },
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 字号
+		fontSize: { type: Number, default: 22 },
+		// 是否加粗
+		bold: { type: Boolean, default: false },
+		// 分隔符
+		separator: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['end'])
+
+	const displayText = ref('0')
+	let localStartVal: number = 0
+	let printVal: number = 0
+	let localDuration: number = 0
+	let startTime: number = 0
+	let timerId: number = 0
+
+	const rootClass = computed((): string => {
+		let c = 'cu-count-to'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const isCountDown = computed((): boolean => {
+		return props.startVal > props.endVal
+	})
+
+	function easingFn(t: number, b: number, c: number, d: number): number {
+		if (d == 0) { return b + c }
+		return (c * (-Math.pow(2, (-10 * t) / d) + 1) * 1024) / 1023 + b
+	}
+
+	// uts 侧 RegExp 与 replace('$1') 语义本仓零实测 → 改倒序逐字符分组，结果等价（默认 separator 为空串时两条路径都不进分组）
+	// separator 是否传值无关、无条件顶替小数点；原写法在 separator=='' 时整段早退，把 decimal 一起跳过，
+	// 导致 `decimal="," + decimals=3` 渲染成 9.876（点）而非 9,876（逗号）。现早退分支只跳分组、不跳分隔符替换。
+	function formatNumber(num: number): string {
+		const fixed = num.toFixed(props.decimals)
+		if (props.separator == '') {
+			const dot0 = fixed.indexOf('.')
+			if (dot0 < 0) { return fixed }
+			return fixed.substring(0, dot0) + props.decimal + fixed.substring(dot0 + 1, fixed.length)
+		}
+		const dot = fixed.indexOf('.')
+		let intPart = fixed
+		let tail = ''
+		if (dot >= 0) {
+			intPart = fixed.substring(0, dot)
+			tail = props.decimal + fixed.substring(dot + 1, fixed.length)
+		}
+		let res = ''
+		let group = 0
+		for (let i = intPart.length - 1; i >= 0; i--) {
+			res = intPart.charAt(i) + res
+			group = group + 1
+			if (group == 3 && i > 0) {
+				res = props.separator + res
+				group = 0
+			}
+		}
+		return res + tail
+	}
+
+	function clearTimer() {
+		if (timerId != 0) {
+			clearInterval(timerId)
+			timerId = 0
+		}
+	}
+
+	function count() {
+		const now = Date.now()
+		if (startTime == 0) { startTime = now }
+		const progress = now - startTime
+		if (props.useEasing) {
+			if (isCountDown.value) {
+				printVal = localStartVal - easingFn(progress, 0, localStartVal - props.endVal, localDuration)
+			} else {
+				printVal = easingFn(progress, localStartVal, props.endVal - localStartVal, localDuration)
+			}
+		} else {
+			if (localDuration == 0) {
+				printVal = props.endVal
+			} else if (isCountDown.value) {
+				printVal = localStartVal - (localStartVal - props.endVal) * (progress / localDuration)
+			} else {
+				printVal = localStartVal + (props.endVal - localStartVal) * (progress / localDuration)
+			}
+		}
+		if (isCountDown.value) {
+			if (printVal < props.endVal) { printVal = props.endVal }
+		} else {
+			if (printVal > props.endVal) { printVal = props.endVal }
+		}
+		displayText.value = formatNumber(printVal)
+		if (progress >= localDuration) {
+			clearTimer()
+			emit('end')
+		}
+	}
+
+	function start() {
+		localStartVal = props.startVal
+		startTime = 0
+		localDuration = props.duration
+		clearTimer()
+		timerId = setInterval((): void => { count() }, 16)
+	}
+
+	const rootStyle = computed((): string => {
+		let s = 'font-size:' + (props.fontSize * 2).toString() + 'rpx;'
+		if (props.bold) { s = s + 'font-weight:bold;' }
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		return s
+	})
+
+	displayText.value = formatNumber(props.startVal)
+
+	watch((): number => props.startVal, (n: number) => { if (props.autoplay) { start() } })
+	watch((): number => props.endVal, (n: number) => { if (props.autoplay) { start() } })
+
+	onMounted((): void => {
+		if (props.autoplay) { start() }
+	})
+	onUnmounted((): void => { clearTimer() })
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-count-to {
+		font-size: $cu-font-size-xl;
+		color: $cu-text-placeholder;
+		text-align: center;
+		flex-shrink: 1;
+	}
+</style>

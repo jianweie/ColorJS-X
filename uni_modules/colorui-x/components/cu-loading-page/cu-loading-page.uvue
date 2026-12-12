@@ -1,0 +1,125 @@
+<template>
+	<view v-if="loading" class="cu-loading-page" :class="rootClass" :style="[customStyle, overlayStyle]">
+		<view class="cu-loading-page__wrapper">
+			<view class="cu-loading-page__wrapper__icon">
+				<image v-if="image != ''" class="cu-loading-page__wrapper__icon__img" :src="image" mode="widthFix" :style="iconBoxStyle"></image>
+				<view v-else class="cu-loading-page__ring" :style="ringStyle"></view>
+			</view>
+			<slot>
+				<text class="cu-loading-page__text" :style="textStyle">{{ loadingLabel }}</text>
+			</slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuPropText } from '../../store/locale.uts'
+
+	const props = defineProps({
+		// 加载中的文字
+		loadingText: { type: String, default: '正在加载' },
+		// 图片地址
+		image: { type: String, default: '' },
+		// 加载样式
+		loadingMode: { type: String, default: 'circle' },
+		// 是否加载中
+		loading: { type: Boolean, default: false },
+		// 背景色
+		bgColor: { type: String, default: '#ffffff' },
+		// 主色，写入内联样式
+		color: { type: String, default: '#C8C8C8' },
+		// 字号
+		fontSize: { type: Number, default: 19 },
+		// 图标字号
+		iconSize: { type: Number, default: 28 },
+		// 加载态颜色
+		loadingColor: { type: String, default: '#C8C8C8' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-loading-page'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const overlayStyle = computed((): string => {
+		return 'background-color:' + props.bgColor + ';'
+	})
+
+	const iconBoxStyle = computed((): string => {
+		return 'width:' + props.iconSize + 'px;height:' + props.iconSize + 'px;'
+	})
+
+	const ringStyle = computed((): string => {
+		return 'width:' + props.iconSize + 'px;height:' + props.iconSize + 'px;border-top-color:' + props.loadingColor + ';'
+	})
+
+	// 国际化解法：默认字面量不动，值仍等于默认值就取词条（store/locale.uts 的 cuPropText）
+	const loadingLabel = computed((): string => {
+		return cuPropText(props.loadingText, '正在加载', 'loading.loadingText')
+	})
+
+	const textStyle = computed((): string => {
+		return 'font-size:' + props.fontSize + 'px;color:' + props.color + ';'
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-loading-page {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.cu-loading-page__wrapper {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.cu-loading-page__wrapper__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: $cu-space-sm;
+		flex-shrink: 0;
+	}
+
+	.cu-loading-page__wrapper__icon__img {
+		flex-shrink: 0;
+	}
+
+	.cu-loading-page__ring {
+		border-width: 4rpx;
+		border-style: solid;
+		border-color: $cu-border-light;
+		border-radius: $cu-radius-circle;
+		flex-shrink: 0;
+	}
+
+	.cu-loading-page__text {
+		font-size: $cu-font-size-xl;
+		color: $cu-border-dark;
+		text-align: center;
+	}
+</style>

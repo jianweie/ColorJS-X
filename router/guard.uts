@@ -1,0 +1,40 @@
+import { isLogin } from '../stores/auth.uts'
+import { openPage } from '../utils/route.uts'
+import { getAppConfig } from '../config/app.uts'
+import { needAuth } from './access.uts'
+
+let pendingTarget: string = ''
+
+export function takePendingTarget(): string {
+	const target = pendingTarget
+	pendingTarget = ''
+	return target
+}
+
+export function installRouterGuard(): void {
+	const methods: string[] = ['navigateTo', 'redirectTo', 'reLaunch', 'switchTab']
+	const interceptor = {
+		invoke: (options: any): boolean => {
+			const config = getAppConfig()
+			const target = options.url as string
+			if (needAuth(config, target) && !isLogin()) {
+				pendingTarget = target
+				options.url = '/' + config.auth.loginPage
+			}
+			return true
+		}
+	} as AddInterceptorOptions
+	for (const method of methods) {
+		uni.addInterceptor(method, interceptor)
+	}
+}
+
+export function beforeEach(to: string, from: string): boolean {
+	const config = getAppConfig()
+	if (needAuth(config, to) && !isLogin()) {
+		pendingTarget = to
+		openPage('/' + config.auth.loginPage, 'redirectTo')
+		return false
+	}
+	return true
+}

@@ -1,0 +1,63 @@
+<template>
+	<view class="cu-list-item" :class="rootClass" :id="itemId" :style="customStyle">
+		<view class="cu-list-item__body">
+			<slot></slot>
+		</view>
+		<view class="cu-list-item__line"></view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 父子契约：anchor 拼成节点 id（本件 :8 的 :id），cu-list 侧把 scrollIntoView 原样交给原生 scroll-view，
+	const props = defineProps({
+		// 锚点名称
+		anchor: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const rootClass = computed((): string => {
+		let c = 'cu-list-item-' + props.anchor
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// scroll-into-view 用的 id：命名与本件类名同名，cu-list 侧传 'cu-list-item-<anchor>'
+	const itemId = computed((): string => {
+		return 'cu-list-item-' + props.anchor
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-list-item__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-left: $cu-space-base;
+		padding-right: $cu-space-base;
+		flex: 1;
+	}
+
+	.cu-list-item {
+		display: flex;
+		flex-direction: column;
+		align-self: stretch;
+		flex-shrink: 0;
+		background-color: $cu-bg-surface;
+	}
+
+	.cu-list-item__line {
+		height: 1px;
+		background-color: $cu-border-base;
+	}
+</style>

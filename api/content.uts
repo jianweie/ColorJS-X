@@ -1,0 +1,19 @@
+import { ApiResult } from '../types/api.uts'
+import { ContentItem } from '../types/content.uts'
+import { request } from '../utils/request.uts'
+
+export function getContent(done: (items: ContentItem[]) => void, rejected: () => void): void {
+	request({ url: '/api/content/list', method: 'GET', data: {}, header: {}, timeout: 0, auth: false }, (res: ApiResult) => {
+		const body = res.data as UTSJSONObject | null
+		const values = body?.getArray('items')
+		if (values == null) { rejected(); return }
+		const items: ContentItem[] = []
+		for (const value of values) {
+			const item = value as UTSJSONObject
+			const title = item.getString('title')
+			const summary = item.getString('summary')
+			if (title != null && summary != null) items.push({ title: title, summary: summary })
+		}
+		done(items)
+	}, () => { rejected() })
+}

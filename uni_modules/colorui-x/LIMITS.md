@@ -1,0 +1,41 @@
+# ColorUI-X 限制清单（随包摘要）
+
+> 随包限制摘要。每条给出现象与影响等级；替代写法见 `README.md` 的「使用前必读」与「另五条平台限制」。
+
+- **1. 旧单位 `upx` 不可用** — A
+- **2. `em` / `rem` 不可用** — A
+- **3. 视口单位 `vh` / `vw` 不可用** — A
+- **4. `calc()` 全面不可用** — A
+- **5. `display` 只有 `flex` 与 `none`** — A
+- **6. `radial-gradient` 不可用，只有 `linear-gradient` 与 `none`** — A
+- **7. 渐变的角度槽不接受 `deg`** — A
+- **8. `turn` / `grad` 角度单位不可用** — A/B。
+- **9. 单位支持是「分属性」的（结构性限制，不是某一条写法的问题）** — A
+- **10. 只支持 class 选择器** — A（VDOM）
+- **11. `:first-child` / `:last-child`（旧版合计 25 处）：VDOM 语法层接受，蒸汽未测** — A（VDOM）+ C（蒸汽口径）
+- **12. 伪元素在目标模式下没有等价写法** — C（蒸汽口径）+ A（`content` 属性 WARN）
+- **13. CSS 动画不可用** — A
+- **14. `gap` 不可用** → flex 子项间距必须用 `margin` 表达。**每一条列表 / 栅格组件都受影响**。
+- **15. `background-position` / `background-repeat` / `background-size` 不可用** → 雪碧图、背景图定位类技术不可用。**2026-10-25 真机补测：内联 `background-image` 本身也不渲染** —— 试玩台 `cu-custom` 传 `bgImage=/static/logo.png`（带引号 / 不带引号两档）、`fixed=false`，舞台区 1000×200 px 采样 **0 个非白像素**；同路径在 `cu-image` 的 `<image>` 上正常（已验收）⇒ `cu-custom` 的 `bgImage` 档等于无背景，标题又走反白，呈**白底白字**；改用 `bgColor` 或原生 `image` 叠层。
+- **16. `float` 不可用**（旧版 2 处）、`filter`（旧版 4 处，`.shadow-blur` 的 `filter: blur(10upx)` 正在其内）、`border-collapse`、`will-change`、`-webkit-box-orient`、`cursor`、`user-select` 同为 WARN。
+- **17. 图标系统已落地：296 枚自带字体，但可用性与端相关** — H5 已实测出形；小程序编译侧已证（真机显形未验证）；Android 真机、iOS、鸿蒙**未验证**（前一条被同仓另一模块的编译阻塞挡住）。`cu-icon` 计入可用组件，跨端用法见限制说明第 17 条
+- **17-a.（历史记录，2026-11-01 起失效）受影响载体全清单 —— 当时位置给了、字形不显形**
+- **18. 本库首批产出当时没有视觉验收证据** — D
+- **19. `position: sticky` 在 App-uvue 不生效** — A（语法过、规则不生效）
+- **20. `cu-popup` 侧向档（`mode="left"` / `"right"`）没有默认宽，抽屉宽 = 内容的单行固有宽** — A（契约缺口，与旧版同构）
+- **21. 按下态（点击态）只有 `cu-button` 与 `cu-cell` 两件有，其余组件一律没有** — D（契约覆盖范围，非渲染缺陷）
+- **22. `<image mode="aspectFill">` 一拿到显式宽，内置 `<swiper>` 就不分页 —— 轮播要「铺满」只有 `cu-swiper` 的 `full` 一档，代价是不保比例** — A（平台渲染语义，连带一条本仓扩展契约）
+- **23. `text-decoration`（含 `underline`）在 App-uvue 的 `<text>` 上不渲染** — A（语法过、规则不生效）
+- **24. 主题层底色类（`.bg-*` / `.line-*`）自带的 `color` 在 App-uvue 既不生效也不向下继承 —— 深色底上的裸文字会渲成黑字** — A（语法过、规则不生效）+ 一条使用者须知
+- **25. `customClass` 这条 prop 在 App-uvue 端读不到效果 —— 同一条组件根上，页面类名走 `class` 属性、样式走 `customStyle` 都落得到，唯独类名装进 `customClass` 字符串就落不到** — A（语法过、通道不生效）+ 一条使用者须知
+- **26. 组件根自带 `flex: 1` 的件，使用侧显式 `height` 会被 `flex-basis: 0%` 吞掉；根是 `scroll-view` 的组件直挂页面根 `scroll-view` 时会塌成 0 高** — A（平台渲染语义）+ 一条使用者须知
+- **27. `<canvas>` 在未绘制前节点是透明的（声明的底色与描边都不绘制）；且 `width: 100%` 不扣自身 `margin`** — A（平台渲染语义）
+- **28. 触摸事件的 `clientX` 与 `clientY` 两轴参考系不一致；抬手时 `e.touches` 是空数组，坐标只在 `changedTouches` 里** — A（平台事件语义）+ 一条使用者须知
+- **29. 函数型 props（`formatter` / `filter` / `beforeRead`）在本仓一律收成 `Object` 占位且从不调用 —— 传函数进去是空写，依赖这三个函数的定制必须改走事件或别的 prop** — A（契约缺口，跨端行为不同）
+- **30. 原本绑在原生 `<input>` 上、或透传给子组件的 props，在本仓没有消费点 —— 声明在、传值无效（`cu-number-box` 的 `cursorSpacing` 与 `iconStyle`）** — D（契约覆盖范围，非渲染缺陷）
+- **31. `cu-cascader` 在 `optionsCols=2` 且右列无数据时，左列占满全宽却仍画右分栏线（线落在面板右边缘）** — C（外观细节，非功能缺陷）
+- **32. `scroll-into-view` 在本机 App 端不产生滚动 —— 绑对了 id 也只换字不定位（`cu-index-list` 的「快速定位」当前只成一半）** — D（真机不生效，编译层与赋值链都通）
+- **33. `cu-index-list` 的字母条是 `position: fixed` ⇒ 同页多实例各画一条、全部叠在右边缘同一列，只有 DOM 最后那个实例收得到触摸** — D（结构性限制，逐实例触摸未实测）
+- **34. `@touchmove.stop.prevent` 在 App 端编译得过、产物里修饰符也在，但阻断不了页面滚动 —— 全屏遮罩与吸底条上的「防穿透」在本仓 App 端是空写** — D（真机不生效，编译层与产物层都通过）
+- **35. 表单校验器与 `cu-form` / `cu-form-item` 父子联动未接通** — A（声明面编译过）+ D（运行时不生效，未逐件真机）
+- **36. 全局 `onUnhandledRejection` 在本机 HBuilderX 5.26 没有全局函数声明 —— 它只在 App 生命周期选项接口里以 `onUnhandledRejection?(): void` 出现，写成全局函数会编译失败** — A（编译层直接拒收）

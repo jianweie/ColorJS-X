@@ -1,0 +1,57 @@
+// 不依赖任何框架运行时，只做 string/number 变换；调用方用相对路径导入（../../utils/number.uts）。
+
+// UTS 默认参数本仓未实测 ⇒ 保持显式双参，需要两位的地方传 2。
+export function padZero(num: number, targetLength: number): string {
+	let s = num.toString()
+	while (s.length < targetLength) { s = '0' + s }
+	return s
+}
+
+// 去掉小数尾部无意义的 0；若小数部分被削光，连小数点一起削掉（"50.0" → "50"、"1.50" → "1.5"、"1.00" → "1"）。
+// 收敛前两类实现：三处只认结尾 ".0"（"1.50" 原样带出），cu-slider 那版按 dot+1 作下界会留下 "50."（尾点缺陷）⇒ 此处统一修正。
+export function numText(v: number): string {
+	const s = v.toString()
+	const dot = s.indexOf('.')
+	if (dot < 0) { return s }
+	let end = s.length
+	while (end > dot + 1 && s.substring(end - 1, end) == '0') { end = end - 1 }
+	// 不能写 `end = dot`：end 由 s.length 推断为 Int，dot 由 indexOf 推断为 Number，赋值报 "actual type is 'Number', but 'Int' was expected"（轮 132 实测）
+	if (end == dot + 1) { end = end - 1 }
+	return s.substring(0, end)
+}
+
+// 为什么不用正则：全包 RegExp 零先例（体检 E4，cu-count-to.uvue:66 已有逐字符分组先例），本实现与之同源。
+// 边界：负数先摘符号再分组；`decimals` 建议 0–20，越界行为未实测；toFixed 返回科学计数法时（极大数）
+export function formatMoney(value: number, decimals: number = 2, thousand: boolean = true): string {
+	const fixed = value.toFixed(decimals)
+	if (fixed.indexOf('e') >= 0 || fixed.indexOf('E') >= 0) {
+		return fixed
+	}
+	let sign = ''
+	let body = fixed
+	if (body.charAt(0) == '-') {
+		sign = '-'
+		body = body.substring(1, body.length)
+	}
+	const dot = body.indexOf('.')
+	let intPart = body
+	let decPart = ''
+	if (dot >= 0) {
+		intPart = body.substring(0, dot)
+		decPart = body.substring(dot, body.length)
+	}
+	if (thousand) {
+		let grouped = ''
+		let group = 0
+		for (let i = intPart.length - 1; i >= 0; i--) {
+			grouped = intPart.charAt(i) + grouped
+			group = group + 1
+			if (group == 3 && i > 0) {
+				grouped = ',' + grouped
+				group = 0
+			}
+		}
+		intPart = grouped
+	}
+	return sign + intPart + decPart
+}

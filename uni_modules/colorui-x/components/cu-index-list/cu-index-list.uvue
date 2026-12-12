@@ -1,0 +1,311 @@
+<template>
+	<view class="cu-index-list" :id="rootId" :class="rootClass" :style="customStyle">
+		<scroll-view class="cu-index-list__body" direction="vertical" scroll-y="true" :scroll-into-view="scrollIntoView" :scroll-top="scrollTop" @scroll="onBodyScroll">
+			<view class="cu-index-list__header">
+				<slot name="header"></slot>
+			</view>
+			<slot></slot>
+			<view class="cu-index-list__footer">
+				<slot name="footer"></slot>
+			</view>
+		</scroll-view>
+		<view class="cu-index-list__letter">
+			<!-- T4-F 拖动层：字母条的实测几何挂在这个内层块上（外层 .cu-index-list__letter 是 top:0/bottom:0 铺满视口高的 fixed 容器，
+			     字母只占其中居中的一段 ⇒ 必须量内层才能「按字母条实测高度等分取字母」）；按下只量几何不跳字，移动才换字（@tap 点选路径原样保留） -->
+			<view :id="barId" class="cu-index-list__letter__inner" @touchstart="onBarTouchStart" @touchmove="onBarTouchMove">
+				<view v-for="(ch, index) in uIndexList" :key="index" :class="letterClasses[index]" :style="letterStyles[index]" @tap="onLetterTap(index)">
+					<text :class="letterTextClasses[index]" :style="letterTextStyles[index]">{{ ch }}</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { cuWarn } from '../../utils/logger.uts'
+	import { fingerY } from '../../utils/touch.uts'
+	// 父子契约（本批三件一并设计，写明）：cu-index-list ↔ cu-index-item ↔ cu-index-anchor 之间**零 props 下发、零 emit 上抛、零 provide/inject**，
+	// 唯一耦合是一条 DOM id 约定：锚点自带 `id = "cu-index-anchor-" + text`（cu-index-anchor.uvue 与本件 applyLetter 两侧同一串字面），
+	// ⚠️ scroll-into-view 已于 2026-10-23 真机实测「绑对 id 也只换字不滚动」（限制说明第 32 条）⇒ 2026-10-27 体检 P2-12 起本条路径改为双轨：
+	//    · H5 / 小程序端继续走 scroll-into-view（那两端是既有能力）；
+	//    · App 端由 scrollToAnchor 自算「锚点视口 y − 根视口 y + 当前 scrollTop」后下发 `scroll-top` 数值。
+	//    2026-10-27 真机已证：跨 slot 的锚点 id 能被 uni.getElementById 取到；点 Q 使列表体滚 1085px 到 clamp 上限、拖 N→P 同时换字并滚到 P 锚点，
+	// ⚠️ 限制 33（fixed 字母条同页多实例叠列）不改：试过 absolute，布局成立但纵向拖动被页面原生手势接管而整段失效 ⇒ 保留 fixed，使用侧「一页一实例」。
+	// **触摸选字母自 T4-F 起已实现**：字母条内层块绑 @touchstart（量几何）+ @touchmove（按实测高度等分取字母）；坐标取法与节点测量逐字沿用本仓真机已验证的
+	//   本仓用 clientY 与 rect.top 同框相减（限制说明第 28 条：clientY 与 rect 同坐标系，无需补滚动量）。
+
+	const props = defineProps({
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '#606266' },
+		// 激活态颜色
+		activeColor: { type: String, default: '#5677fc' },
+		// Array 型 prop 本仓零先例，默认值工厂与元素类型推断在本仓已多件在用（编译与真机页面均通过，同 cu-subsection 头注）
+		// 索引列表
+		indexList: { type: Array, default: (): string[] => [] },
+		// 是否吸顶
+		sticky: { type: Boolean, default: true },
+		// 自定义导航栏高度
+		customNavHeight: { type: Number, default: 0 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const ALPHABET: string[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']
+
+	const activeIndex = ref(-1)
+	const scrollIntoView = ref('')
+
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// Array 型 prop 的元素静态类型本仓无实测（`type: Array` + 工厂 `(): string[]` 推成 Array<string> 还是 Array<any> 未知）
+	// → 逐元素 `'' +` 强制成字符串后再进 v-for，同 cu-subsection.uvue 的 labels 与 cu-tabs.uvue:89 的收口写法，两种推断下都成立
+	const uIndexList = computed((): string[] => {
+		if (props.indexList.length > 0) {
+			const out: string[] = []
+			for (let i = 0; i < props.indexList.length; i++) {
+				out.push('' + props.indexList[i])
+			}
+			return out
+		}
+		return ALPHABET
+	})
+
+	const letterClasses = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < uIndexList.value.length; i++) {
+			let c = 'cu-index-list__letter__item'
+			if (activeIndex.value == i) { c = c + ' cu-index-list__letter__item--active' }
+			out.push(c)
+		}
+		return out
+	})
+
+	const letterStyles = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < uIndexList.value.length; i++) {
+			if (activeIndex.value == i) {
+				out.push('background-color:' + props.activeColor + ';')
+			} else {
+				out.push('background-color:transparent;')
+			}
+		}
+		return out
+	})
+
+	const letterTextClasses = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < uIndexList.value.length; i++) {
+			let c = 'cu-index-list__letter__item__index'
+			if (activeIndex.value == i) { c = c + ' cu-index-list__letter__item__index--active' }
+			out.push(c)
+		}
+		return out
+	})
+
+	const letterTextStyles = computed((): string[] => {
+		const out: string[] = []
+		for (let i = 0; i < uIndexList.value.length; i++) {
+			if (activeIndex.value == i) {
+				out.push('')
+			} else {
+				out.push('color:' + props.inactiveColor + ';')
+			}
+		}
+		return out
+	})
+
+
+	// 字母条内层的节点标识位：由 customClass 派生，同 cu-slider.uvue 的 trackId 口径；
+	// ⚠ 未传 customClass 时落 default 档 ⇒ 同页多实例共用同一个 id，只有排最先的实例取得到几何。
+	//   本件的外层条是 top:0/bottom:0 铺满视口高的 fixed 容器、各实例字母列同长同位 ⇒ 共用不改变换算结果；若使用侧给不同实例传不同 indexList，请各自带 customClass。
+	const barId = computed((): string => {
+		if (props.customClass != '') { return 'cu-index-bar-' + props.customClass }
+		return 'cu-index-bar-default'
+	})
+
+	// 根节点标识位，口径同 barId：scrollToAnchor 用它取滚动体的视口几何（根内只有 scroll-view 与 fixed 字母条，
+	// 字母条不占流 ⇒ 根的 rect 与滚动体 rect 同框，不必依赖 scroll-view 内置节点能否被 getElementById 取到）
+	// ⚠ 未传 customClass 时落 default 档 ⇒ 同页多实例共用同一个 id，只有排最先的实例取得到几何
+	const rootId = computed((): string => {
+		if (props.customClass != '') { return 'cu-index-root-' + props.customClass }
+		return 'cu-index-root-default'
+	})
+
+	// 限制 32 的绕法（2026-10-27 体检 P2-12）：scroll-into-view 在本机 App 端不产生滚动 ⇒ 组件自算偏移后下发 scroll-top 数值
+	const scrollTop = ref(0)
+	// 滚动体当前实际位置（@scroll 回读）：把锚点的视口坐标换算成滚动体内容坐标时要用
+	let curScrollTop = 0
+
+	// 字母列实测几何（px，0 = 未取到）：每次 touchstart 现量一次、整段拖动复用（页面或容器一旦滚动，旧 rect 即失效）
+	let barTop = 0
+	let barHeight = 0
+
+	// 触点 y 走 utils/touch.uts 的 fingerY（体检 P3-1 收敛：本件与 cu-slider / cu-swipe-action-item 三处逐字相同）
+
+	// 量字母列几何：取不到节点/高度为 0 都只 warn 并把 barHeight 归零（本轮拖动不响应），写法逐字对齐 cu-slider.uvue 的 measureTrack
+	function measureBar() {
+		const el = uni.getElementById(barId.value)
+		if (el == null) {
+			cuWarn('[cu-index-list] uni.getElementById 取不到字母条节点（id=' + barId.value + '），本次拖动不响应')
+			barHeight = 0
+			return
+		}
+		const rect = el.getBoundingClientRect()
+		if (rect.height <= 0) {
+			cuWarn('[cu-index-list] 字母条实测高度为 0（id=' + barId.value + '），本次拖动不响应')
+			barHeight = 0
+			return
+		}
+		barTop = rect.top
+		barHeight = rect.height
+	}
+
+	// 滚动体自身滚动时回读实际位置（限制 32 的偏移换算要用）；载荷同 cu-list.uvue 的 onScroll（UniScrollEvent.detail.scrollTop）
+	function onBodyScroll(e: UniScrollEvent) {
+		curScrollTop = e.detail.scrollTop
+	}
+
+	// App 端定位绕法（限制 32）：锚点视口 y − 根视口 y = 锚点在滚动体可见区内的 y；加上当前 scrollTop 即内容偏移。
+	// 两者都是 getBoundingClientRect 的视口坐标、同框相减（限制说明第 28 条），不补页面滚动量
+	function scrollToAnchor(anchorId: string) {
+		const rootEl = uni.getElementById(rootId.value)
+		if (rootEl == null) {
+			cuWarn('[cu-index-list] uni.getElementById 取不到根节点（id=' + rootId.value + '），本次定位不响应')
+			return
+		}
+		const anchorEl = uni.getElementById(anchorId)
+		if (anchorEl == null) {
+			return
+		}
+		const rootRect = rootEl.getBoundingClientRect()
+		const anchorRect = anchorEl.getBoundingClientRect()
+		let target = anchorRect.top - rootRect.top + curScrollTop
+		if (target < 0) { target = 0 }
+		// scroll-top 是受控 prop：值不变不产生滚动指令 ⇒ 目标与实际位置重合时补 1px 制造变化量（视觉无差）
+		if (Math.abs(target - curScrollTop) < 1) { target = target + 1 }
+		scrollTop.value = target
+	}
+
+	function applyLetter(index: number) {
+		activeIndex.value = index
+		const letters = uIndexList.value
+		if (index < 0 || index >= letters.length) { return }
+		// 与 cu-index-anchor.uvue:2 的 :id 拼接串逐字一致
+		const anchorId = 'cu-index-anchor-' + letters[index]
+		// H5 / 小程序端：scroll-into-view 本身可用，保留原路径
+		scrollIntoView.value = anchorId
+		// App 端：scroll-into-view 不产生滚动（限制 32）⇒ 由 scroll-top 数值兜底
+		scrollToAnchor(anchorId)
+	}
+
+	function onLetterTap(index: number) {
+		applyLetter(index)
+	}
+
+	function onBarTouchStart() {
+		measureBar()
+	}
+
+	// 沿字母条拖动：按实测高度等分取字母，越界夹到首/尾；同档重复回调不再赋值（减少 scrollIntoView 抖动）
+	function onBarTouchMove(e: UniTouchEvent) {
+		if (barHeight <= 0) { measureBar() }
+		if (barHeight <= 0) { return }
+		const n = uIndexList.value.length
+		if (n == 0) { return }
+		const y = fingerY(e)
+		if (y < 0) { return }
+		let idx = Math.floor((y - barTop) / (barHeight / n))
+		if (idx < 0) { idx = 0 }
+		if (idx >= n) { idx = n - 1 }
+		if (idx == activeIndex.value) { return }
+		applyLetter(idx)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	/* ============ 根与滚动体 ============ */
+	.cu-index-list {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+		width: 100%;
+		/* 2026-10-27 体检 P2-12：让 flex:1 的滚动体真的拿到使用侧容器的定高（否则 scroll-view 高随内容，永远不滚）；
+		   使用侧不给定高时百分比按 auto 处理，退化为「随内容高」，不改变既有用法 */
+		height: 100%;
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__body {
+		flex: 1;
+		width: 100%;
+	}
+
+	.cu-index-list__header,
+	.cu-index-list__footer {
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__letter {
+		position: fixed;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		z-index: $cu-z-raised;
+		flex-shrink: 0;
+		padding-left: $cu-space-xs;
+		padding-right: $cu-space-xs;
+	}
+
+	/* T4-F 拖动层：外层条铺满容器高并把内容居中 ⇒ 只有内层的高才等于「字母列实测高」，等分换算以内层为准（见脚本段 measureBar）。
+	   与外层同轴（flex column + 居中）、宽高由内容收，不声明宽高（本仓无「宽高」token 档，同 __item 的既成口径） */
+	.cu-index-list__letter__inner {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__letter__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 32rpx;
+		height: 32rpx;
+		border-radius: $cu-radius-round;
+		margin-top: $cu-space-xs;
+		margin-bottom: $cu-space-xs;
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__letter__item--active {
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__letter__item__index {
+		font-size: $cu-font-size-sm;
+		text-align: center;
+		flex-shrink: 0;
+	}
+
+	.cu-index-list__letter__item__index--active {
+		color: $cu-color-white;
+	}
+
+</style>

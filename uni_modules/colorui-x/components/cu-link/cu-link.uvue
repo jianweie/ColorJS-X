@@ -1,0 +1,104 @@
+<template>
+	<view :class="rootClass" :style="customStyle" @tap.stop="onClick">
+		<view class="cu-link__block">
+			<text :class="textClass" :style="textStyle">{{ text }}</text>
+			<view v-if="underLine" class="cu-link__line" :style="lineStyle"></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+	const props = defineProps({
+		// 主色，写入内联样式
+		color: { type: String, default: '' },
+		// 字号
+		fontSize: { type: Number, default: 15 },
+		// 是否下划线
+		underLine: { type: Boolean, default: false },
+		// 链接地址
+		href: { type: String, default: '' },
+		// 公众号提示
+		mpTips: { type: String, default: '链接已复制，请在浏览器打开' },
+		// 线条颜色
+		lineColor: { type: String, default: '' },
+		// 文字内容
+		text: { type: String, default: '' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-link'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	const textClass = computed((): string => {
+		let c = 'cu-link__text'
+		if (props.color == '') { c = c + ' cu-link__text--primary' }
+		return c
+	})
+
+	const textStyle = computed((): string => {
+		let s = 'font-size:' + (props.fontSize * 2).toString() + 'rpx;'
+		s = s + 'line-height:' + (props.fontSize * 2 + 4).toString() + 'rpx;'
+		if (props.color != '') { s = s + 'color:' + props.color + ';' }
+		s = s + 'text-decoration:' + (props.underLine ? 'underline' : 'none') + ';'
+		return s
+	})
+
+	// 下划线的真实载体（见 `.cu-link__line` 注）：显式传色时随字色走内联，未传色时由类的 $cu-color-blue 兜底
+	// 口径与 textClass/textStyle 的「色走内联则类不上色」完全同构，保证线与字永远同色
+	const lineStyle = computed((): string => {
+		if (props.color != '') { return 'background-color:' + props.color + ';' }
+		return ''
+	})
+
+	function onClick() {
+		emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-link {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		flex: 1;
+		align-self: flex-start;
+	}
+
+	/* ============ 文字本体：字号与行高由内联 style 下发，类只承载默认色 ============ */
+	.cu-link__block {
+		display: flex;
+		flex-direction: column;
+		align-self: flex-start;
+		flex-shrink: 1;
+	}
+
+	.cu-link__text {
+		flex-shrink: 1;
+	}
+
+	.cu-link__text--primary {
+		color: $cu-color-blue;
+	}
+
+	/* ============ 下划线：真实节点承担，不靠 text-decoration ============ */
+	.cu-link__line {
+		height: 1px;
+		align-self: stretch;
+		background-color: $cu-color-blue;
+	}
+</style>

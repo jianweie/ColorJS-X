@@ -1,0 +1,150 @@
+<template>
+	<view class="cu-radio-group" :class="rootClass" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="uts">
+	// 　`radio.radio::before`、`radio .uni-radio-input::before` 与 `radio.<色>.checked .uni-radio-input`（:274/295/306…）
+	// 　子件是 slot 内容，跨 slot 的 inject 解析已随该通道一并验收；单选互斥仍由「组持有唯一 value」表达，
+	// 　子件点击走注入回调把 name 交回组，不引入 options API 或实例树。
+	const props = defineProps({
+		// 当前值
+		value: { type: String, default: '' },
+		// 是否禁用
+		disabled: { type: Boolean, default: false },
+		// 形状
+		shape: { type: String, default: 'circle' },
+		// 且这两条只是「覆盖子件 token 档」的可选入参 → 收成空串保持零 hex；非空时经 provide 下发到子件内联 style
+		// 激活态颜色
+		activeColor: { type: String, default: '' },
+		// 未激活态颜色
+		inactiveColor: { type: String, default: '' },
+		// 名称
+		name: { type: String, default: '' },
+		// 尺寸档
+		size: { type: Number, default: 18 },
+		// 弹出位置
+		placement: { type: String, default: 'row' },
+		// 标签文字
+		label: { type: String, default: '' },
+		// 标签文字颜色
+		labelColor: { type: String, default: '' },
+		// 标签字号
+		labelSize: { type: Number, default: 14 },
+		// 标签是否禁用
+		labelDisabled: { type: Boolean, default: false },
+		// 图标颜色
+		iconColor: { type: String, default: '' },
+		// 图标字号
+		iconSize: { type: Number, default: 12 },
+		// 是否显示底边框
+		borderBottom: { type: Boolean, default: false },
+		// 图标位置
+		iconPlacement: { type: String, default: 'left' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['change', 'input'])
+
+	// 组状态：单选唯一值，初值取 props.value，外部回灌经 watch 同步（getter 读 ref ⇒ 子件 computed 可随组更新重算）
+	const groupValue = ref(props.value)
+
+	function syncFromProps() {
+		if (props.value != groupValue.value) { groupValue.value = props.value }
+	}
+	watch((): string => props.value, (): void => { syncFromProps() })
+
+	function getGroupValue(): string {
+		return groupValue.value
+	}
+
+	function isGroupDisabled(): boolean {
+		return props.disabled
+	}
+
+	function getGroupShape(): string {
+		return props.shape
+	}
+
+	function getGroupActiveColor(): string {
+		return props.activeColor
+	}
+
+	function getGroupInactiveColor(): string {
+		return props.inactiveColor
+	}
+
+	function getGroupSize(): string {
+		return (props.size * 2).toString() + 'rpx'
+	}
+
+	function getGroupIconSize(): string {
+		return (props.iconSize * 2).toString() + 'rpx'
+	}
+
+	function getGroupLabelSize(): string {
+		return (props.labelSize * 2).toString() + 'rpx'
+	}
+
+	function getGroupLabelColor(): string {
+		return props.labelColor
+	}
+
+	function isGroupLabelDisabled(): boolean {
+		return props.labelDisabled
+	}
+
+	// 子件点击回调：组的 value 直接改成被点项的 name（单选互斥由「唯一值」天然保证，无需遍历子件清其他项）
+	function toggleChild(name: string) {
+		if (props.disabled || name == '') { return }
+		if (groupValue.value == name) { return }
+		groupValue.value = name
+		emit('change', name)
+		emit('input', name)
+	}
+
+	provide('cu-radio-group-value', getGroupValue)
+	provide('cu-radio-group-toggle', toggleChild)
+	provide('cu-radio-group-disabled', isGroupDisabled)
+	provide('cu-radio-group-shape', getGroupShape)
+	provide('cu-radio-group-active-color', getGroupActiveColor)
+	provide('cu-radio-group-inactive-color', getGroupInactiveColor)
+	provide('cu-radio-group-size', getGroupSize)
+	provide('cu-radio-group-icon-size', getGroupIconSize)
+	provide('cu-radio-group-label-size', getGroupLabelSize)
+	provide('cu-radio-group-label-color', getGroupLabelColor)
+	provide('cu-radio-group-label-disabled', isGroupLabelDisabled)
+
+	const rootClass = computed((): string => {
+		let c = 'cu-radio-group'
+		c = c + ' cu-radio-group--' + props.placement
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-radio-group {
+		display: flex;
+		flex-shrink: 1;
+	}
+
+	.cu-radio-group--row {
+		flex-direction: row;
+	}
+
+	.cu-radio-group--column {
+		flex-direction: column;
+	}
+</style>

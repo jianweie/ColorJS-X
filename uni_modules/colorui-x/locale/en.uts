@@ -1,0 +1,77 @@
+// 键集合与 zh-Hans.uts 一一对应；缺键时由 store 回退到 zh-Hans 并在控制台 warn 一次，不抛异常。
+// 文案取自本仓现有组件的英文语义（非逐字直译）：按钮类用短词，界面类用句子大小写。
+
+export const enPack: UTSJSONObject = {
+	// Common
+	'common.cancel': 'Cancel',
+	'common.confirm': 'Confirm',
+	'common.ok': 'OK',
+	'common.retry': 'Retry',
+	'common.select': 'Please select',
+	'common.copy': 'Copy',
+	'common.copySuccess': 'Copied',
+	'common.copyFailed': 'Copy failed',
+	'common.noOptions': 'No options',
+
+	// Calendar
+	'calendar.title': 'Select date',
+	'calendar.startText': 'Start',
+	'calendar.endText': 'End',
+	'calendar.confirmDisabledText': 'Select an end date',
+	'calendar.monthTitle': '{m}/{y}',
+	'calendar.rangeLimit': 'Up to {n} days',
+	'calendar.week.0': 'Sun',
+	'calendar.week.1': 'Mon',
+	'calendar.week.2': 'Tue',
+	'calendar.week.3': 'Wed',
+	'calendar.week.4': 'Thu',
+	'calendar.week.5': 'Fri',
+	'calendar.week.6': 'Sat',
+
+	// Verification code
+	'code.startText': 'Get code',
+	'code.changeText': 'Resend in Xs',
+	'code.endText': 'Resend',
+
+	// Empty states (15 modes)
+	'empty.car': 'Your cart is empty',
+	'empty.page': 'Page not found',
+	'empty.search': 'No search results',
+	'empty.address': 'No shipping address',
+	'empty.wifi': 'No Wi-Fi',
+	'empty.order': 'No orders',
+	'empty.coupon': 'No coupons',
+	'empty.favor': 'No favorites',
+	'empty.permission': 'No permission',
+	'empty.history': 'No history',
+	'empty.news': 'No news',
+	'empty.message': 'No messages',
+	'empty.list': 'The list is empty',
+	'empty.data': 'No data',
+	'empty.comment': 'No comments',
+
+	// Link
+	'link.mpTips': 'Link copied. Open it in a browser.',
+
+	// Loading page
+	'loading.loadingText': 'Loading',
+
+	// No network
+	'noNetwork.tips': 'Network connection lost',
+	'noNetwork.offline': 'No network connection',
+	'noNetwork.online': 'Network connected',
+
+	// Read more
+	'readMore.closeText': 'Read more',
+	'readMore.openText': 'Collapse',
+
+	// Search
+	'search.placeholder': 'Enter keywords',
+	'search.actionText': 'Search',
+
+	// Upload
+	'upload.video': 'Video',
+	'upload.file': 'File',
+	'upload.maxSize': 'Image size cannot exceed {n} MB',
+	'upload.maxCount': 'You can select {n} more'
+}

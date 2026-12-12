@@ -1,0 +1,59 @@
+// 全工程唯一网络出口：模拟数据与远端请求共用同一回调契约。
+import { getAppConfig } from '../config/app.uts'
+import { ApiResult, RequestOptions } from '../types/api.uts'
+import { normalizeResponse } from '../services/response.uts'
+import { mockResponse } from '../services/mock.uts'
+import { beforeRequest, afterResponse, onError } from './interceptors.uts'
+import { token, logout, sessionEpoch } from '../stores/auth.uts'
+import { shouldAuthenticate } from '../services/auth-policy.uts'
+
+function deliver(result: ApiResult, success: (res: ApiResult) => void, fail: (err: any) => void): void {
+	const handled = afterResponse(result)
+	if (handled.code == 0) success(handled)
+	else fail(handled)
+}
+
+export function request(options: RequestOptions, success: (res: ApiResult) => void, fail: (err: any) => void): void {
+	const config = getAppConfig()
+	if (config.network.dataSource == 'mock') {
+		deliver(mockResponse(options.url), success, fail)
+		return
+	}
+
+	const requiresSession: boolean = shouldAuthenticate(config, options)
+	let accessToken: string = ''
+	let capturedEpoch: number = 0
+	if (requiresSession) {
+		accessToken = token()
+		if (accessToken == '') {
+			fail({ code: 401, message: '登录已失效，请重新登录', data: {}, traceId: null })
+			return
+		}
+		capturedEpoch = sessionEpoch()
+	}
+
+	const timeout = options.timeout > 0 ? options.timeout : config.network.timeout
+	const prepared = beforeRequest(options, accessToken, config)
+	uni.request({
+		url: config.network.baseUrl + options.url,
+		method: options.method,
+		data: prepared.data,
+		header: prepared.header as UTSJSONObject,
+		timeout: timeout,
+		success: (res) => {
+			const result = normalizeResponse(config, res.statusCode as number, res.data)
+			if (result.code == 401) {
+				if (requiresSession && capturedEpoch == sessionEpoch()) {
+					logout()
+				}
+				fail(result)
+				return
+			}
+			deliver(result, success, fail)
+		},
+		fail: (err) => {
+			onError(err)
+			fail(err)
+		}
+	})
+}

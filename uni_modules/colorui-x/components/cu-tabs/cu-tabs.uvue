@@ -1,0 +1,178 @@
+<template>
+	<view class="cu-tabs" :class="rootClass" :style="customStyle">
+		<view class="cu-tabs__wrapper">
+			<slot name="left"></slot>
+			<view class="cu-tabs__scroll-wrapper">
+				<scroll-view class="cu-tabs__scroll" :scroll-x="scrollable">
+					<view class="cu-tabs__nav">
+						<view v-for="(item, index) in listItems" :key="index" class="cu-tabs__item" :class="itemClass(item)" :style="itemStyle" @tap="onItemTap(item, index)" @longpress="onItemLongPress(item, index)">
+							<text class="cu-tabs__text" :class="textClass(item)" :style="index == current ? activeStyle : inactiveStyle">{{ labelOf(item) }}</text>
+							<view v-if="index == current" class="cu-tabs__line" :style="lineStyle"></view>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+			<slot name="right"></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+
+	const props = defineProps({
+		// 持续时间（毫秒）
+		duration: { type: Number, default: 300 },
+		// 列表数据
+		list: { type: Array, default: (): UTSJSONObject[] => [] },
+		// 线条颜色
+		lineColor: { type: String, default: '#3c9cff' },
+		// 激活态样式对象
+		activeStyle: { type: Object, default: (): UTSJSONObject => ({ color: '#303133' }) },
+		// 未激活态样式对象
+		inactiveStyle: { type: Object, default: (): UTSJSONObject => ({ color: '#606266' }) },
+		// 线宽
+		lineWidth: { type: Number, default: 20 },
+		// 行高
+		lineHeight: { type: Number, default: 3 },
+		// 线背景尺寸
+		lineBgSize: { type: String, default: 'cover' },
+		// 选项样式对象
+		itemStyle: { type: Object, default: (): UTSJSONObject => ({ height: '44px' }) },
+		// 是否可滚动
+		scrollable: { type: Boolean, default: true },
+		// 当前索引
+		current: { type: Number, default: 0 },
+		// 取图键名
+		keyName: { type: String, default: 'name' },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['click', 'change', 'longPress'])
+
+	const rootClass = computed((): string => {
+		let c = 'cu-tabs'
+		if (props.customClass != '') { c = c + ' ' + props.customClass }
+		return c
+	})
+
+	// props.list 声明为 `type: Array` ⇒ uts 侧元素静态类型是 Any?，传给下面 UTSJSONObject 形参会被 kotlin 拒
+	// （同 cu-action-sheet 的实测报错，_logs/compile-wave2-04.log）。收口办法沿用本仓先例 cu-swiper.uvue:140 的 `as UTSJSONObject`。
+	const listItems = computed((): UTSJSONObject[] => {
+		const out: UTSJSONObject[] = []
+		for (const it of props.list) { out.push(it as UTSJSONObject) }
+		return out
+	})
+
+	// itemStyle / activeStyle / inactiveStyle 三条 Object prop 改为模板直接绑定（:9/:10），不再序列化为字符串：
+	// 且 `type: Object` 的 prop 在 uts 侧是 any，`props.x[k]` 括号取值实测报 receiver type mismatch（同 cu-no-network，_logs/compile-wave2-05.log）
+
+	function labelOf(item: UTSJSONObject): string {
+		const v = item[props.keyName]
+		if (v == null) { return '' }
+		return '' + v
+	}
+
+	function isDisabled(item: UTSJSONObject): boolean {
+		return item['disabled'] == true
+	}
+
+	function itemClass(item: UTSJSONObject): string {
+		let c = ''
+		if (!props.scrollable) { c = c + ' cu-tabs__item--fill' }
+		if (isDisabled(item)) { c = c + ' cu-tabs__item--disabled' }
+		return c
+	}
+
+	function textClass(item: UTSJSONObject): string {
+		if (isDisabled(item)) { return ' cu-tabs__text--disabled' }
+		return ''
+	}
+
+
+	const lineStyle = computed((): string => {
+		return 'width:' + props.lineWidth + 'px;height:' + props.lineHeight + 'px;background-color:' + props.lineColor + ';'
+	})
+
+	function onItemTap(item: UTSJSONObject, index: number) {
+		const payload: UTSJSONObject = { index: index }
+		emit('click', payload)
+		if (isDisabled(item)) { return }
+		emit('change', payload)
+	}
+
+	function onItemLongPress(item: UTSJSONObject, index: number) {
+		void item
+		const payload: UTSJSONObject = { index: index }
+		emit('longPress', payload)
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-tabs {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.cu-tabs__wrapper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+	}
+
+	.cu-tabs__scroll-wrapper {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+	}
+
+	.cu-tabs__scroll {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+	}
+
+	.cu-tabs__nav {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.cu-tabs__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding-left: $cu-space-sm;
+		padding-right: $cu-space-sm;
+		flex-shrink: 0;
+	}
+
+	.cu-tabs__item--fill {
+		flex: 1;
+	}
+
+	.cu-tabs__text {
+		font-size: $cu-font-size-md;
+		color: $cu-text-placeholder;
+	}
+
+	.cu-tabs__text--disabled {
+		color: $cu-border-dark;
+	}
+
+	.cu-tabs__line {
+		border-radius: $cu-radius-round;
+		flex-shrink: 0;
+	}
+</style>

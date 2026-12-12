@@ -1,0 +1,46 @@
+<template>
+	<view class="page">
+		<text>仅用于 CoreShop 专业版演示环境，请勿输入正式账号。</text>
+		<input class="field" v-model="userName" placeholder="演示账号" />
+		<input class="field" v-model="password" password placeholder="演示密码" />
+		<button :disabled="busy" @click="submit">登录</button>
+		<text>{{ feedback }}</text>
+	</view>
+</template>
+
+<script setup lang="uts">
+	import { signInPro } from '../../api/pro-auth.uts'
+	import { getAppConfig } from '../../config/app.uts'
+	import { resolveReturnTarget } from '../../router/access.uts'
+	import { takePendingTarget } from '../../router/guard.uts'
+	const config = getAppConfig()
+	const userName = ref('')
+	const password = ref('')
+	const busy = ref(false)
+	const feedback = ref('')
+
+	function submit(): void {
+		if (busy.value) return
+		const name = userName.value.trim()
+		if (name == '' || password.value == '') {
+			feedback.value = '请输入演示账号和密码'
+			return
+		}
+		busy.value = true
+		feedback.value = ''
+		signInPro(name, password.value, () => {
+			busy.value = false
+			password.value = ''
+			uni.redirectTo({ url: resolveReturnTarget(config, takePendingTarget()) })
+		}, () => {
+			busy.value = false
+			password.value = ''
+			feedback.value = '登录失败，请检查账号、密码和网络'
+		})
+	}
+</script>
+
+<style>
+	.page { flex: 1; padding: 20px; }
+	.field { height: 48px; margin-top: 12px; background-color: #ffffff; }
+</style>

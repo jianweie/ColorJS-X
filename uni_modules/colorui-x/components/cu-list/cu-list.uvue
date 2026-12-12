@@ -1,0 +1,89 @@
+<template>
+	<scroll-view class="cu-list" :class="rootClass" :style="customStyle" scroll-y="true" :scroll-top="scrollTop" :lower-threshold="lowerThreshold" :upper-threshold="upperThreshold" :scroll-into-view="scrollIntoView" :scroll-with-animation="scrollWithAnimation" @scroll="onScroll" @scrolltolower="onScrollToLower" @scrolltoupper="onScrollToUpper">
+		<view class="cu-list__inner">
+			<slot></slot>
+		</view>
+	</scroll-view>
+</template>
+
+<script setup lang="uts">
+	// 父子契约：cu-list 与 cu-list-item 之间没有 JS 通道（不走 provide/inject、禁 options API），
+	// 锚点定位靠「命名约定 + scroll-view 原生 scroll-into-view」完成：本件把 props scrollIntoView 原样下发给原生节点（:19），
+	const props = defineProps({
+		// 是否显示滚动条
+		showScrollbar: { type: Boolean, default: false },
+		// 下阈值
+		lowerThreshold: { type: Number, default: 50 },
+		// 上阈值
+		upperThreshold: { type: Number, default: 0 },
+		// 滚动条位置
+		scrollTop: { type: Number, default: 0 },
+		// 偏移精度
+		offsetAccuracy: { type: Number, default: 10 },
+		// 是否启用弹性布局
+		enableFlex: { type: Boolean, default: false },
+		// 只在 nvue `<list>` 有意义（JSDoc :54/:55，两个分支都没绑）→ 零消费
+		// 是否分页
+		pagingEnabled: { type: Boolean, default: false },
+		// 是否可滚动
+		scrollable: { type: Boolean, default: true },
+		// 滚动到的锚点 id
+		scrollIntoView: { type: String, default: '' },
+		// 是否动画滚动
+		scrollWithAnimation: { type: Boolean, default: false },
+		// 是否启用回到顶部
+		enableBackToTop: { type: Boolean, default: false },
+		// 高度
+		height: { type: Number, default: 0 },
+		// 宽度
+		width: { type: Number, default: 0 },
+		// 预加载屏数
+		preLoadScreen: { type: Number, default: 1 },
+		// 自定义样式对象，写入根节点内联样式
+		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
+		// 自定义类名，追加到根节点 class
+		customClass: { type: String, default: '' },
+		// 点击跳转的页面路径
+		url: { type: String, default: '' },
+		// 跳转方式：navigateTo / redirectTo / switchTab / reLaunch
+		linkType: { type: String, default: 'navigateTo' }
+	})
+
+	const emit = defineEmits(['scroll', 'scrolltolower', 'scrolltoupper'])
+
+	// 根节点动态类只承载 customClass，与 cu-cell 同形（Ccu-cell:71-73）
+	const rootClass = computed((): string => {
+		return props.customClass
+	})
+
+	// 取 builtin-dts native/UniScrollEvent.d.ts（detail.scrollTop: number），三件滚动事件 2026-10-27 起全部派发
+	function onScroll(e: UniScrollEvent) {
+		emit('scroll', e.detail.scrollTop)
+	}
+
+	function onScrollToLower() {
+		emit('scrolltolower')
+	}
+
+	function onScrollToUpper() {
+		emit('scrolltoupper')
+	}
+</script>
+
+<style lang="scss" scoped>
+	/* 组件自包含：只引 token，不依赖 base.css / layout.css / icon.css 的任何全局类 */
+	@import '../../theme/token.scss';
+
+	.cu-list {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.cu-list__inner {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+
+</style>

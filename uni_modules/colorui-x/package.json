@@ -1,0 +1,94 @@
+{
+	"id": "colorui-x",
+	"name": "colorui-x",
+	"displayName": "ColorUI-X",
+	"version": "0.2.2",
+	"description": "ColorUI 色彩层视觉风格 + 组件语义，重写为 uni-app x（.uvue / uts）的 UI 组件库",
+	"keywords": [
+		"ColorUI",
+		"uni-app-x",
+		"ui",
+		"uvue"
+	],
+	"repository": "https://gitee.com/jianweie/ColorUI-X",
+	"license": "MIT",
+	"files": [
+		"components/",
+		"theme/",
+		"utils/",
+		"store/",
+		"locale/",
+		"static/",
+		"icons/",
+		"!icons/CONTRIBUTING.md",
+		"README.md",
+		"LIMITS.md",
+		"LICENSE",
+		"THIRD-PARTY-NOTICES.md",
+		"package.json"
+	],
+	"engines": {
+		"HBuilderX": ">=5.26",
+		"uni-app": "^3.1.0",
+		"uni-app-x": "^3.1.0"
+	},
+	"uni_modules": {
+		"dependencies": [],
+		"encrypt": [],
+		"platforms": {
+			"cloud": {
+				"tcb": "-",
+				"aliyun": "-",
+				"alipay": "-"
+			},
+			"client": {
+				"uni-app": {
+					"vue": {
+						"vue2": "-",
+						"vue3": "-"
+					},
+					"web": {
+						"safari": "-",
+						"chrome": "-"
+					},
+					"app": {
+						"vue": "-",
+						"nvue": "-",
+						"android": "-",
+						"ios": "-",
+						"harmony": "-"
+					},
+					"mp": {
+						"weixin": "-",
+						"alipay": "-",
+						"toutiao": "-",
+						"baidu": "-",
+						"kuaishou": "-",
+						"jd": "-",
+						"harmony": "-",
+						"qq": "-",
+						"lark": "-"
+					},
+					"quickapp": {
+						"huawei": "-",
+						"union": "-"
+					}
+				},
+				"uni-app-x": {
+					"web": {
+						"safari": "-",
+						"chrome": "y"
+					},
+					"app": {
+						"android": "y",
+						"ios": "-",
+						"harmony": "-"
+					},
+					"mp": {
+						"weixin": "-"
+					}
+				}
+			}
+		}
+	}
+}
