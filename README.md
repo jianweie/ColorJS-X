@@ -2,12 +2,12 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。默认使用内置基础样式，需要时可启用随包附带的 [ColorUI-X 组件库](https://gitee.com/jianweie/ColorUI-X)。
+**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。默认使用内置基础样式，需要时可启用随包附带的 [ColorUI-X 组件库](https://github.com/jianweie/ColorUI-X)。
 
 > **内置 ColorUI-X 组件库**：本框架随包附带完整的 [ColorUI-X](https://www.colorui.cn) 组件库（`uni_modules/colorui-x/`，91 个组件 + 296 枚图标）。需要现成 UI 组件时直接启用即可，无需额外安装。组件库单独使用、单独维护，详见其官网 [www.colorui.cn](https://www.colorui.cn)。
 
 - 官网：https://www.colorjs.cn
-- 源码仓库：[Gitee](https://gitee.com/jianweie/ColorJS-X) · [GitHub](https://github.com/jianweie/ColorJS-X)
+- 源码仓库：[GitHub 主仓库](https://github.com/jianweie/ColorJS-X) · [Gitee 备用入口](https://gitee.com/jianweie/ColorJS-X)
 - 版本：`0.1.1` · [npm 官方仓库](https://registry.npmjs.org/colorjs-x/0.1.1)
 
 ## 能帮你省掉什么
@@ -35,7 +35,7 @@ node -e "const fs = require('node:fs'); const target = '../my-colorjs-app'; if (
 
 ### 从源码安装
 
-从 [Gitee 发行版](https://gitee.com/jianweie/ColorJS-X/releases/tag/v0.1.1) 下载并解压源码，把包含 `manifest.json` 的仓库根目录导入 HBuilderX。配置与运行步骤同上。源码仓另提供测试和发布检查，见「本地检查」。
+从 GitHub 下载并解压 [v0.1.1 源码 ZIP](https://github.com/jianweie/ColorJS-X/archive/refs/tags/v0.1.1.zip)，把包含 `manifest.json` 的仓库根目录导入 HBuilderX。配置与运行步骤同上。源码仓另提供测试和发布检查，见「本地检查」。
 
 ## 配置变体
 

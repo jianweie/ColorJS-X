@@ -2,10 +2,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-ColorJS-X is a **starter framework for uni-app x**. It provides application configuration, a shared HTTP request layer, session handling, route guards, and source-only release checks. It ships with [ColorUI-X](https://gitee.com/jianweie/ColorUI-X) components, but the default UI uses the framework's built-in styles.
+ColorJS-X is a **starter framework for uni-app x**. It provides application configuration, a shared HTTP request layer, session handling, route guards, and source-only release checks. It ships with [ColorUI-X](https://github.com/jianweie/ColorUI-X) components, but the default UI uses the framework's built-in styles.
 
-- Source repositories on [Gitee](https://gitee.com/jianweie/ColorJS-X) and [GitHub](https://github.com/jianweie/ColorJS-X)
-- [Gitee release v0.1.1](https://gitee.com/jianweie/ColorJS-X/releases/tag/v0.1.1)
+- [Primary repository on GitHub](https://github.com/jianweie/ColorJS-X) · [Alternate repository on Gitee](https://gitee.com/jianweie/ColorJS-X)
 - [npm package v0.1.1](https://registry.npmjs.org/colorjs-x/0.1.1)
 
 ## Installation and running
@@ -25,7 +24,7 @@ node -e "const fs = require('node:fs'); const target = '../my-colorjs-app'; if (
 
 ### Install from source
 
-Download and extract the [Gitee release](https://gitee.com/jianweie/ColorJS-X/releases/tag/v0.1.1). In HBuilderX, open the repository root containing `manifest.json` and follow the same configuration and run steps. Use the source distribution if you need development tests or release checks.
+Download and extract the [v0.1.1 source ZIP from GitHub](https://github.com/jianweie/ColorJS-X/archive/refs/tags/v0.1.1.zip). In HBuilderX, open the repository root containing `manifest.json` and follow the same configuration and run steps. Use the source distribution if you need development tests or release checks.
 
 ## Configuration profiles
 
@@ -44,7 +43,7 @@ The framework's built-in styles, storage, and navigation do not require ColorUI-
 
 1. Keep `uni_modules/colorui-x/`. You do not need to install `colorui-x` separately.
 2. Set `ui.provider` in the active profile to `colorui-x`.
-3. In `App.uvue`, load the component library's [global styles](https://gitee.com/jianweie/ColorUI-X) and import `initTheme` and `initLocale` from the bundled library's `store/theme.uts` and `store/locale.uts`.
+3. In `App.uvue`, load the component library's [global styles](https://github.com/jianweie/ColorUI-X/blob/master/README.en.md#load-global-styles) and import `initTheme` and `initLocale` from the bundled library's `store/theme.uts` and `store/locale.uts`.
 
 If the active profile and `App.uvue` still use the built-in provider, you can remove the optional component directory as long as your own pages do not reference it.
 
