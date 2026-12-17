@@ -22,7 +22,7 @@
 		// 图标颜色，作为文字颜色样式值
 		color: {
 			type: String,
-			default: '#333333'
+			default: 'var(--cu-component-text-primary, #333333)'
 		}
 	})
 

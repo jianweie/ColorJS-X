@@ -23,23 +23,31 @@
 		</swiper>
 		<view class="cu-swiper__indicator" :style="indicatorStyle">
 			<slot name="indicator">
-				<cu-swiper-indicator
-					v-if="!loading && indicator && !showTitle"
-					:length="listLength"
-					:current="currentIndex"
-					:indicatorActiveColor="indicatorActiveColor"
-					:indicatorInactiveColor="indicatorInactiveColor"
-					:indicatorMode="indicatorMode"
-				></cu-swiper-indicator>
+				<view v-if="!loading && indicator && !showTitle" class="cu-swiper__indicator-body">
+					<view v-if="indicatorMode == 'line'" class="cu-swiper__indicator-line">
+						<view
+							v-for="(n, index) in indicatorIndexes"
+							:key="index"
+							class="cu-swiper__indicator-line-segment"
+							:style="indicatorSegmentStyle(index)"
+						></view>
+					</view>
+					<view v-if="indicatorMode == 'dot'" class="cu-swiper__indicator-dot">
+						<view
+							v-for="(n, index) in indicatorIndexes"
+							:key="index"
+							class="cu-swiper__indicator-dot-item"
+							:class="indicatorDotClass(index)"
+							:style="indicatorDotStyle(index)"
+						></view>
+					</view>
+				</view>
 			</slot>
 		</view>
 	</view>
 </template>
 
 <script setup lang="uts">
-	// 与 swiper-item.json / image.json / globalAttributes.json 的 uniPlatform.app.android.unixVer 字段（"x" = App-Android 不支持）；
-	import CuSwiperIndicator from '../cu-swiper-indicator/cu-swiper-indicator.uvue'
-
 	const props = defineProps({
 		// ⚠ 本仓首个 Array 型 props，无既成先例 → 需编译验证（见报告「需真机/编译验证项」）
 		// 列表数据
@@ -47,9 +55,9 @@
 		// 指示条
 		indicator: { type: Boolean, default: false },
 		// 指示条激活色
-		indicatorActiveColor: { type: String, default: '#FFFFFF' },
+		indicatorActiveColor: { type: String, default: 'var(--cu-swiper-indicator-active, #FFFFFF)' },
 		// 指示条未激活色
-		indicatorInactiveColor: { type: String, default: 'rgba(255, 255, 255, 0.35)' },
+		indicatorInactiveColor: { type: String, default: 'var(--cu-swiper-indicator-inactive, rgba(255, 255, 255, 0.35))' },
 		// 指示条样式
 		indicatorStyle: { type: String, default: '' },
 		// 指示条模式
@@ -88,7 +96,7 @@
 		// 高度
 		height: { type: Number, default: 130 },
 		// 背景色
-		bgColor: { type: String, default: '#f3f4f6' },
+		bgColor: { type: String, default: 'var(--cu-swiper-surface, #f3f4f6)' },
 		// 圆角
 		radius: { type: Number, default: 4 },
 		// 是否加载中
@@ -122,6 +130,31 @@
 	const listLength = computed((): number => {
 		return props.list.length
 	})
+
+	const indicatorIndexes = computed((): Array<number> => {
+		const arr: Array<number> = []
+		for (let i = 0; i < listLength.value; i++) {
+			arr.push(i)
+		}
+		return arr
+	})
+
+	function indicatorSegmentStyle(index: number): string {
+		const color = index == currentIndex.value ? props.indicatorActiveColor : props.indicatorInactiveColor
+		if (color == '') { return '' }
+		return 'background-color:' + color + ';'
+	}
+
+	function indicatorDotClass(index: number): string {
+		if (index == currentIndex.value) { return 'cu-swiper__indicator-dot-item--active' }
+		return ''
+	}
+
+	function indicatorDotStyle(index: number): string {
+		const color = index == currentIndex.value ? props.indicatorActiveColor : props.indicatorInactiveColor
+		if (color == '') { return '' }
+		return 'background-color:' + color + ';'
+	}
 
 	const heightValue = computed((): string => {
 		return '' + (props.height * 2) + 'rpx'
@@ -231,15 +264,57 @@
 		padding-left: $cu-space-sm;
 		padding-right: $cu-space-sm;
 		font-size: $cu-font-size-base;
-		color: $cu-color-white;
+		color: $cu-swiper-title-text;
 	}
 
 	.cu-swiper__indicator {
 		display: flex;
 		flex-direction: row;
 		position: absolute;
-		bottom: $cu-space-xs;
+		bottom: $cu-swiper-indicator-offset;
 		flex-shrink: 0;
+	}
+
+	.cu-swiper__indicator-body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		align-self: flex-start;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper__indicator-line {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper__indicator-line-segment {
+		width: $cu-swiper-indicator-line-width;
+		height: $cu-swiper-indicator-line-height;
+		flex-shrink: 0;
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-swiper__indicator-dot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.cu-swiper__indicator-dot-item {
+		width: $cu-swiper-indicator-dot-size;
+		height: $cu-swiper-indicator-dot-size;
+		flex-shrink: 0;
+		margin-left: $cu-swiper-indicator-dot-gap;
+		margin-right: $cu-swiper-indicator-dot-gap;
+		border-radius: $cu-radius-round;
+	}
+
+	.cu-swiper__indicator-dot-item--active {
+		width: $cu-swiper-indicator-dot-active-width;
 	}
 
 	.cu-swiper__loading {

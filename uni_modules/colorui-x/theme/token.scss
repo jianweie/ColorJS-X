@@ -162,3 +162,73 @@ $cu-z-popup: 10075;
 
 /* 通知条与弹层内的浮层（cu-notify:128、cu-dropdown-item:318；值同 cu-notify.uvue 的 zIndex 默认档 10076） */
 $cu-z-notify: 10076;
+
+/* ==================
+        第一阶段组件层 Token
+        原始值与语义值在上方，组件绑定集中在这里，便于主题覆盖和契约复核。
+   ==================== */
+
+/* cu-button：操作意图、文字对比和交互状态 */
+$cu-button-info-bg: var(--cu-button-info-bg, var(--cu-bg-surface, #ffffff));
+$cu-button-info-border: var(--cu-button-info-border, var(--cu-border-light, #eeeeee));
+$cu-button-info-text: var(--cu-button-info-text, var(--cu-text-main, #333333));
+$cu-button-success-bg: var(--cu-button-success-bg, var(--cu-color-green, #39b54a));
+$cu-button-success-border: var(--cu-button-success-border, var(--cu-color-green, #39b54a));
+$cu-button-success-text: var(--cu-button-success-text, var(--cu-color-white, #ffffff));
+$cu-button-primary-bg: var(--cu-button-primary-bg, var(--cu-color-blue, #0081ff));
+$cu-button-primary-border: var(--cu-button-primary-border, var(--cu-color-blue, #0081ff));
+$cu-button-primary-text: var(--cu-button-primary-text, var(--cu-color-white, #ffffff));
+$cu-button-error-bg: var(--cu-button-error-bg, var(--cu-color-red, #e54d42));
+$cu-button-error-border: var(--cu-button-error-border, var(--cu-color-red, #e54d42));
+$cu-button-error-text: var(--cu-button-error-text, var(--cu-color-white, #ffffff));
+$cu-button-warning-bg: var(--cu-button-warning-bg, var(--cu-color-orange, #f37b1d));
+$cu-button-warning-border: var(--cu-button-warning-border, var(--cu-color-orange, #f37b1d));
+$cu-button-warning-text: var(--cu-button-warning-text, var(--cu-color-white, #ffffff));
+$cu-button-pressed-opacity: var(--cu-button-pressed-opacity, 0.85);
+$cu-button-disabled-opacity: var(--cu-button-disabled-opacity, 0.5);
+
+/* cu-popup：弹层表面、关闭控件间距和遮罩语义 */
+$cu-popup-surface: var(--cu-popup-surface, var(--cu-bg-surface, #ffffff));
+$cu-popup-close-offset: var(--cu-popup-close-offset, var(--cu-space-base, 30rpx));
+
+/* cu-swiper：轮播表面、标题和指示器 */
+$cu-swiper-surface: var(--cu-swiper-surface, #f3f4f6);
+$cu-swiper-title-text: var(--cu-swiper-title-text, var(--cu-color-white, #ffffff));
+$cu-swiper-indicator-active: var(--cu-swiper-indicator-active, #ffffff);
+$cu-swiper-indicator-inactive: var(--cu-swiper-indicator-inactive, rgba(255, 255, 255, 0.35));
+$cu-swiper-indicator-offset: var(--cu-swiper-indicator-offset, var(--cu-space-xs, 10rpx));
+$cu-swiper-indicator-line-width: var(--cu-swiper-indicator-line-width, var(--cu-space-lg, 40rpx));
+$cu-swiper-indicator-line-height: var(--cu-swiper-indicator-line-height, var(--cu-space-xs, 10rpx));
+$cu-swiper-indicator-dot-size: var(--cu-swiper-indicator-dot-size, var(--cu-space-xs, 10rpx));
+$cu-swiper-indicator-dot-active-width: var(--cu-swiper-indicator-dot-active-width, var(--cu-space-sm, 20rpx));
+$cu-swiper-indicator-dot-gap: var(--cu-swiper-indicator-dot-gap, var(--cu-space-xs, 10rpx));
+
+/* ==================
+        全组件公共语义 Token
+        组件默认值保留原有回退色，主题只需覆盖语义变量即可统一调整。
+   ==================== */
+$cu-component-text-primary: var(--cu-component-text-primary, #333333);
+$cu-component-text-strong: var(--cu-component-text-strong, #303133);
+$cu-component-text-secondary: var(--cu-component-text-secondary, #606266);
+$cu-component-text-muted: var(--cu-component-text-muted, #909399);
+$cu-component-text-placeholder: var(--cu-component-text-placeholder, #c0c4cc);
+$cu-component-text-muted-strong: var(--cu-component-text-muted-strong, #7d7e80);
+$cu-component-white: var(--cu-component-white, #ffffff);
+$cu-component-surface-muted: var(--cu-component-surface-muted, #f3f4f6);
+$cu-component-disabled-surface: var(--cu-component-disabled-surface, #f5f7fa);
+$cu-component-control-muted: var(--cu-component-control-muted, #f2f2f2);
+$cu-component-control: var(--cu-component-control, #eeeeef);
+$cu-component-border: var(--cu-component-border, #dedede);
+$cu-component-border-light: var(--cu-component-border-light, #dcdfe6);
+$cu-component-border-base: var(--cu-component-border-base, #d6d7d9);
+$cu-component-border-muted: var(--cu-component-border-muted, #C6C7CB);
+$cu-component-primary-indigo: var(--cu-component-primary-indigo, #5677fc);
+$cu-component-primary-action: var(--cu-component-primary-action, #2979ff);
+$cu-component-primary-brand: var(--cu-component-primary-brand, #1989fa);
+$cu-component-primary-blue: var(--cu-component-primary-blue, #3c9cff);
+$cu-component-loading: var(--cu-component-loading, #C8C8C8);
+$cu-component-opacity-disabled: var(--cu-component-opacity-disabled, 0.6);
+$cu-component-opacity-muted: var(--cu-component-opacity-muted, 0.85);
+$cu-component-opacity-overlay: var(--cu-component-opacity-overlay, 0.5);
+$cu-component-opacity-mark: var(--cu-component-opacity-mark, 0.9);
+$cu-component-opacity-loading: var(--cu-component-opacity-loading, 0.87);

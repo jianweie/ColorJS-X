@@ -88,6 +88,7 @@
 		c = c + ' cu-button--' + props.shape
 		c = c + ' cu-button--' + props.size
 		if (props.disabled) { c = c + ' cu-button--disabled' }
+		if (props.loading) { c = c + ' cu-button--loading' }
 		if (props.plain) { c = c + ' cu-button--plain' }
 		if (props.hairline) { c = c + ' cu-button--hairline' }
 		if (props.customClass != '') { c = c + ' ' + props.customClass }
@@ -199,36 +200,36 @@
 	/* ============ 主题色：type 五档（须排在 --plain 之前，同特异性靠源码顺序决胜） ============ */
 	/* 五档只写底色与描边色，文字色由 .cu-button__text--<type> 承担（理由见上方根节点注释的渲染层告警） */
 	.cu-button--info {
-		background-color: $cu-bg-surface;
-		border-color: $cu-border-light;
+		background-color: $cu-button-info-bg;
+		border-color: $cu-button-info-border;
 	}
 
 	.cu-button--success {
-		background-color: $cu-color-green;
-		border-color: $cu-color-green;
+		background-color: $cu-button-success-bg;
+		border-color: $cu-button-success-border;
 	}
 
 	.cu-button--primary {
-		background-color: $cu-color-blue;
-		border-color: $cu-color-blue;
+		background-color: $cu-button-primary-bg;
+		border-color: $cu-button-primary-border;
 	}
 
 	.cu-button--error {
-		background-color: $cu-color-red;
-		border-color: $cu-color-red;
+		background-color: $cu-button-error-bg;
+		border-color: $cu-button-error-border;
 	}
 
 	.cu-button--warning {
-		background-color: $cu-color-orange;
-		border-color: $cu-color-orange;
+		background-color: $cu-button-warning-bg;
+		border-color: $cu-button-warning-border;
 	}
 
 	.cu-button--hover {
-		opacity: 0.85;
+		opacity: $cu-button-pressed-opacity;
 	}
 
 	.cu-button--plain {
-		background-color: $cu-bg-surface;
+		background-color: $cu-button-info-bg;
 	}
 
 	.cu-button--hairline {
@@ -236,7 +237,7 @@
 	}
 
 	.cu-button--disabled {
-		opacity: 0.5;
+		opacity: $cu-button-disabled-opacity;
 	}
 
 	/* ============ 文字节点：字号 ============ */
@@ -258,23 +259,23 @@
 
 	/* ============ 文字节点：实心底反白 ============ */
 	.cu-button__text--info {
-		color: $cu-text-main;
+		color: $cu-button-info-text;
 	}
 
 	.cu-button__text--success {
-		color: $cu-color-white;
+		color: $cu-button-success-text;
 	}
 
 	.cu-button__text--primary {
-		color: $cu-color-white;
+		color: $cu-button-primary-text;
 	}
 
 	.cu-button__text--error {
-		color: $cu-color-white;
+		color: $cu-button-error-text;
 	}
 
 	.cu-button__text--warning {
-		color: $cu-color-white;
+		color: $cu-button-warning-text;
 	}
 
 	.cu-button__text--inverse {
@@ -283,23 +284,23 @@
 
 	/* ============ 文字节点：镂空底用主题色本身（须排在反白组之后） ============ */
 	.cu-button__text--info--plain {
-		color: $cu-text-main;
+		color: $cu-button-info-text;
 	}
 
 	.cu-button__text--success--plain {
-		color: $cu-color-green;
+		color: $cu-button-success-bg;
 	}
 
 	.cu-button__text--primary--plain {
-		color: $cu-color-blue;
+		color: $cu-button-primary-bg;
 	}
 
 	.cu-button__text--error--plain {
-		color: $cu-color-red;
+		color: $cu-button-error-bg;
 	}
 
 	.cu-button__text--warning--plain {
-		color: $cu-color-orange;
+		color: $cu-button-warning-bg;
 	}
 
 	.cu-button__icon {

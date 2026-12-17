@@ -39,7 +39,7 @@
 		// 尺寸档
 		size: { type: Number, default: 14 },
 		// 主色，写入内联样式
-		color: { type: String, default: '#606266' },
+		color: { type: String, default: 'var(--cu-component-text-secondary, #606266)' },
 		// 背景色
 		bgColor: { type: String, default: 'transparent' },
 		// 方向

@@ -2,9 +2,11 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。默认使用内置基础样式，需要时可启用随包附带的 [ColorUI-X 组件库](https://github.com/jianweie/ColorUI-X)。
+**uni-app x 业务起步框架**：把应用配置、网络请求、会话、路由守卫、发布前检查这些每个项目都要搭一遍的地基先做好，你只写业务页面和接后端。默认使用内置基础样式，需要时可启用随包附带的 [ColorUI-X 组件库](uni_modules/colorui-x/)。
 
-> **内置 ColorUI-X 组件库**：本框架随包附带完整的 [ColorUI-X](https://www.colorui.cn) 组件库（`uni_modules/colorui-x/`，91 个组件 + 296 枚图标）。需要现成 UI 组件时直接启用即可，无需额外安装。组件库单独使用、单独维护，详见其官网 [www.colorui.cn](https://www.colorui.cn)。
+> **内置 ColorUI-X 组件库**：本框架随包附带 ColorUI-X 0.2.3（`uni_modules/colorui-x/`，91 个组件 + 296 枚图标）。需要现成 UI 组件时直接启用即可，无需额外安装。组件库单独使用、单独维护，详见其官网 [www.colorui.cn](https://www.colorui.cn)。
+
+接口约定见[接口目录说明](api/README.md)，配置入口见[应用配置入口](config/app.uts)。详细的 ColorJS-X 开发手册与配置参考仅在 ColorUI 合并工作区的 `docs/` 中提供；单独克隆本仓库或安装 npm 包时不包含这两份文件。
 
 - 官网：https://www.colorjs.cn
 - 源码仓库：[GitHub 主仓库](https://github.com/jianweie/ColorJS-X) · [Gitee 备用入口](https://gitee.com/jianweie/ColorJS-X)
@@ -30,12 +32,12 @@ node -e "const fs = require('node:fs'); const target = '../my-colorjs-app'; if (
 ```
 
 1. 用 HBuilderX 导入下载目录旁边的 `my-colorjs-app/`。该目录下直接包含 `App.uvue`、`manifest.json` 和 `pages.json`。若同名目录已存在，命令会停止，请先选一个新的项目目录名。
-2. 在 `config/app.uts` 选择配置变体。首次试跑可以选 `account.uts` 或 `content.uts`，使用模拟数据。默认远端配置需要配置可用的后端。
+2. 首次试跑前，在 `config/app.uts` 选择 `account.uts` 或 `content.uts` 模拟配置；默认装配的 `release.uts` 使用远端数据，需要配置可用的后端。
 3. 运行到 Android 真机或微信开发者工具。项目已经附带可选的 ColorUI-X 组件。
 
 ### 从源码安装
 
-从 GitHub 下载并解压 [v0.1.1 源码 ZIP](https://github.com/jianweie/ColorJS-X/archive/refs/tags/v0.1.1.zip)，把包含 `manifest.json` 的仓库根目录导入 HBuilderX。配置与运行步骤同上。源码仓另提供测试和发布检查，见「本地检查」。
+从 GitHub 下载并解压 [v0.1.1 源码 ZIP](https://github.com/jianweie/ColorJS-X/archive/refs/tags/v0.1.1.zip)，把包含 `manifest.json` 的当前仓库根目录导入 HBuilderX。配置与运行步骤同上。源码仓另提供测试和发布检查，见「本地检查」。
 
 ## 配置变体
 
@@ -105,7 +107,7 @@ npm run test:all
 
 ## 验证状态
 
-- 自动化测试 123 项全通过。
+- 自动化测试 125 项全通过。
 - 正式配置（prod + 远端 + 账号密码登录）已完成 Android 真机与微信手机真机登录验收。
 - 六页蒸汽模式 Android 编译通过。
 - iOS 未实测。

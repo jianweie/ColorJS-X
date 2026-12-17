@@ -1,8 +1,8 @@
 <template>
 	<view class="cu-popup" :class="rootClass">
-		<cu-overlay v-if="overlay" :show="show" :opacity="overlayOpacity" :customStyle="overlayStyle" @click="onOverlayClick"></cu-overlay>
-		<view v-if="show" class="cu-popup__transition" :style="transitionStyle" @tap="onClick">
-			<view class="cu-popup__content" :class="contentClass" :style="[contentStyle, customStyle]" @tap.stop="onContentTap">
+		<cu-overlay v-if="overlay" :show="visible" :zIndex="overlayZIndex" :opacity="overlayOpacity" :customStyle="overlayStyle" @click="onOverlayClick"></cu-overlay>
+		<view v-if="visible" class="cu-popup__transition" :style="transitionStyle" @tap="onClick">
+			<view class="cu-popup__content" :style="[contentStyle, customStyle, motionStyle]" @tap.stop="onContentTap">
 				<slot></slot>
 				<view v-if="closeable" class="cu-popup__content__close" :class="closeClass" @tap.stop="onCloseClick">
 					<cu-icon name="cuIcon-close"></cu-icon>
@@ -58,6 +58,12 @@
 	})
 
 	const emit = defineEmits(['open', 'close', 'click'])
+	const visible = ref<boolean>(props.show)
+	const entered = ref<boolean>(props.show)
+	let motionTimerId: number = 0
+
+	const overlayZIndex = computed((): number => props.zIndex - 1)
+	const motionDuration = computed((): number => Math.max(0, props.duration))
 
 	const rootClass = computed((): string => {
 		let c = 'cu-popup'
@@ -81,13 +87,29 @@
 		return s
 	})
 
-	const contentClass = computed((): string => {
-		return 'cu-popup__content'
+	const motionStyle = computed((): string => {
+		const duration = motionDuration.value.toString() + 'ms;'
+		if (props.mode == 'center') {
+			if (props.zoom) { return 'transition-property:transform;transition-duration:' + duration + (entered.value ? 'transform:scale(1);' : 'transform:scale(0.9);') }
+			return 'transition-property:opacity;transition-duration:' + duration + (entered.value ? 'opacity:1;' : 'opacity:0;')
+		}
+		let transform = 'translateY(0px)'
+		if (!entered.value) {
+			if (props.mode == 'left') { transform = 'translateX(-100%)' }
+			else if (props.mode == 'right') { transform = 'translateX(100%)' }
+			else if (props.mode == 'top') { transform = 'translateY(-100%)' }
+			else { transform = 'translateY(100%)' }
+		} else if (props.mode == 'left' || props.mode == 'right') {
+			transform = 'translateX(0px)'
+		}
+		return 'transition-property:transform;transition-duration:' + duration + 'transform:' + transform + ';'
 	})
 
 	const contentStyle = computed((): string => {
 		let s = ''
 		if (props.mode != 'center') { s = s + 'flex:1;' }
+		if (props.mode == 'bottom' && props.safeAreaInsetBottom) { s = s + 'padding-bottom:env(safe-area-inset-bottom);' }
+		if (props.mode == 'top' && props.safeAreaInsetTop) { s = s + 'padding-top:env(safe-area-inset-top);' }
 		if (props.bgColor != '') { s = s + 'background-color:' + props.bgColor + ';' }
 		if (props.round != '') {
 			if (props.mode == 'top') { s = s + 'border-bottom-left-radius:' + props.round + ';border-bottom-right-radius:' + props.round + ';' }
@@ -98,31 +120,68 @@
 	})
 
 	const closeClass = computed((): string => {
-		return 'cu-popup__content__close--' + props.closeIconPos
+		let c = 'cu-popup__content__close--' + props.closeIconPos
+		if (props.mode == 'top' && props.safeAreaInsetTop && props.closeIconPos.indexOf('top-') == 0) { c = c + ' cu-popup__content__close--safe-top' }
+		if (props.mode == 'bottom' && props.safeAreaInsetBottom && props.closeIconPos.indexOf('bottom-') == 0) { c = c + ' cu-popup__content__close--safe-bottom' }
+		return c
 	})
 
 	function onOverlayClick() {
-		if (props.closeOnClickOverlay) { emit('close') }
+		if (props.show && props.closeOnClickOverlay) { emit('close') }
 	}
 
 	function onContentTap() {}
 
 	function onClick() {
+		if (!props.show) { return }
 		if (props.mode == 'center') { onOverlayClick() }
 		emit('click')
 	}
 
 	function onCloseClick() {
-		emit('close')
+		if (props.show) { emit('close') }
 	}
-	// ⇒ 等价口径 = show 变 true 即为「已进场」：watch 上升沿发一次；挂载时已 show=true 的初态在 onMounted 补发
+	function clearMotionTimer() {
+		if (motionTimerId != 0) { clearTimeout(motionTimerId); motionTimerId = 0 }
+	}
+
+	function syncVisibility(next: boolean) {
+		clearMotionTimer()
+		if (motionDuration.value == 0) {
+			entered.value = next
+			visible.value = next
+			return
+		}
+		if (next) {
+			const wasVisible = visible.value
+			visible.value = true
+			if (wasVisible) {
+				entered.value = true
+			} else {
+				motionTimerId = setTimeout(() => {
+					entered.value = true
+					motionTimerId = 0
+				}, 32)
+			}
+			return
+		}
+		entered.value = false
+		motionTimerId = setTimeout(() => {
+			visible.value = false
+			motionTimerId = 0
+		}, motionDuration.value)
+	}
+
+	// show 的上升与下降分别控制入场和退场；外部仍须把 close 事件回写到 show。
 	watch((): boolean => props.show, (v: boolean) => {
+		syncVisibility(v)
 		if (v) { emit('open') }
 	})
 
 	onMounted((): void => {
 		if (props.show) { emit('open') }
 	})
+	onUnmounted((): void => clearMotionTimer())
 </script>
 
 <style lang="scss" scoped>
@@ -135,7 +194,7 @@
 
 	.cu-popup__content {
 		position: relative;
-		background-color: $cu-bg-surface;
+		background-color: $cu-popup-surface;
 	}
 
 	.cu-popup__content__close {
@@ -145,22 +204,25 @@
 	}
 
 	.cu-popup__content__close--top-left {
-		top: $cu-space-base;
-		left: $cu-space-base;
+		top: $cu-popup-close-offset;
+		left: $cu-popup-close-offset;
 	}
 
 	.cu-popup__content__close--top-right {
-		top: $cu-space-base;
-		right: $cu-space-base;
+		top: $cu-popup-close-offset;
+		right: $cu-popup-close-offset;
 	}
 
 	.cu-popup__content__close--bottom-left {
-		bottom: $cu-space-base;
-		left: $cu-space-base;
+		bottom: $cu-popup-close-offset;
+		left: $cu-popup-close-offset;
 	}
 
 	.cu-popup__content__close--bottom-right {
-		right: $cu-space-base;
-		bottom: $cu-space-base;
+		right: $cu-popup-close-offset;
+		bottom: $cu-popup-close-offset;
 	}
+
+	.cu-popup__content__close--safe-top { margin-top: env(safe-area-inset-top); }
+	.cu-popup__content__close--safe-bottom { margin-bottom: env(safe-area-inset-bottom); }
 </style>

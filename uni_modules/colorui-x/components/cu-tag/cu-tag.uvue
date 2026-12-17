@@ -7,7 +7,7 @@
 		</slot>
 		<text :class="textClass" :style="textStyle">{{ text }}</text>
 		<view v-if="closable" class="cu-tag__close" :class="closeClass" :style="closeStyle" @tap.stop="onClose">
-			<cu-icon name="cuIcon-close" :size="closeIconSize" color="#ffffff"></cu-icon>
+			<cu-icon name="cuIcon-close" :size="closeIconSize" color="var(--cu-component-white, #ffffff)"></cu-icon>
 		</view>
 	</view>
 </template>
@@ -34,7 +34,7 @@
 		// 边框颜色
 		borderColor: { type: String, default: '' },
 		// 关闭按钮颜色
-		closeColor: { type: String, default: '#C6C7CB' },
+		closeColor: { type: String, default: 'var(--cu-component-border-muted, #C6C7CB)' },
 		// 名称
 		name: { type: String, default: '' },
 		// 镂空填充色

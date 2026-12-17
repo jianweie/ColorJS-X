@@ -25,15 +25,15 @@
 		// 是否加载中
 		loading: { type: Boolean, default: false },
 		// 背景色
-		bgColor: { type: String, default: '#ffffff' },
+		bgColor: { type: String, default: 'var(--cu-bg-surface, #ffffff)' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#C8C8C8' },
+		color: { type: String, default: 'var(--cu-component-loading, #C8C8C8)' },
 		// 字号
 		fontSize: { type: Number, default: 19 },
 		// 图标字号
 		iconSize: { type: Number, default: 28 },
 		// 加载态颜色
-		loadingColor: { type: String, default: '#C8C8C8' },
+		loadingColor: { type: String, default: 'var(--cu-component-loading, #C8C8C8)' },
 		// 自定义样式对象，写入根节点内联样式
 		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
 		// 自定义类名，追加到根节点 class

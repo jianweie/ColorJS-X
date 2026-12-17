@@ -361,7 +361,7 @@
 
 	/* 按下态：hover-class 只在可交互档挂上（分支见 trackHoverClass）；0.85 沿用本仓既成自定值（cu-button:225 区段与 cu-code:256 的 --hover 同档），不引新色值 */
 	.cu-slider__track--hover {
-		opacity: 0.85;
+		opacity: $cu-component-opacity-muted;
 	}
 
 	.cu-slider__bar {

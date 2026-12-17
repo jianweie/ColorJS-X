@@ -49,7 +49,7 @@
 		duration: { type: Number, default: 500 },
 		// → 本仓无 loading 遮罩，该 prop 无落点 → 声明未消费（错误遮罩底色走 $cu-bg-skeleton 类档）
 		// 背景色
-		bgColor: { type: String, default: '#f3f4f6' },
+		bgColor: { type: String, default: 'var(--cu-component-surface-muted, #f3f4f6)' },
 		// 自定义样式对象，写入根节点内联样式
 		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
 		// 自定义类名，追加到根节点 class

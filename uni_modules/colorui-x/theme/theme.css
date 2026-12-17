@@ -25,6 +25,23 @@
 
 	--cu-shadow-color: rgba(0, 0, 0, 0.45);
 
+	--cu-component-text-primary: var(--cu-text-main);
+	--cu-component-text-strong: var(--cu-text-main);
+	--cu-component-text-secondary: var(--cu-text-on-light);
+	--cu-component-text-muted: var(--cu-text-placeholder);
+	--cu-component-text-placeholder: var(--cu-text-placeholder);
+	--cu-component-text-muted-strong: var(--cu-text-on-light);
+	--cu-component-surface-muted: var(--cu-bg-control);
+	--cu-component-disabled-surface: var(--cu-bg-skeleton);
+	--cu-component-control-muted: var(--cu-bg-control);
+	--cu-component-control: var(--cu-bg-control);
+	--cu-component-border: var(--cu-border-base);
+	--cu-component-border-light: var(--cu-border-light);
+	--cu-component-border-base: var(--cu-border-base);
+	--cu-component-border-muted: var(--cu-text-placeholder);
+	--cu-component-loading: var(--cu-text-placeholder);
+	--cu-swiper-surface: var(--cu-component-surface-muted);
+
 	--cu-bg-red-light: #3a1f1e;
 	--cu-bg-orange-light: #3a2a1a;
 	--cu-bg-yellow-light: #3a3416;
@@ -68,6 +85,18 @@
 .cu-brand-pink {
 	--cu-color-blue: #e03997;
 	--cu-bg-blue-light: #f9d7ea;
+}
+
+/* 默认蓝色保留各组件原有色阶，显式品牌统一使用品牌主色。 */
+.cu-brand-purple,
+.cu-brand-cyan,
+.cu-brand-green,
+.cu-brand-orange,
+.cu-brand-pink {
+	--cu-component-primary-indigo: var(--cu-color-blue);
+	--cu-component-primary-action: var(--cu-color-blue);
+	--cu-component-primary-brand: var(--cu-color-blue);
+	--cu-component-primary-blue: var(--cu-color-blue);
 }
 
 /* 品牌 × 暗色：只把浅色底换成同色相暗底色，主色本身沿用上面的品牌值 */

@@ -30,7 +30,7 @@
 		// 占位文字类名
 		placeholderClass: { type: String, default: 'input-placeholder' },
 		// 占位文字样式
-		placeholderStyle: { type: String, default: 'color: #c0c4cc' },
+		placeholderStyle: { type: String, default: 'color: var(--cu-component-text-placeholder, #c0c4cc)' },
 		// 高度
 		height: { type: Number, default: 70 },
 		// 确认按钮类型

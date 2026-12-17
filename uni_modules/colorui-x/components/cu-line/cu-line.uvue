@@ -5,7 +5,7 @@
 <script setup lang="uts">
 	const props = defineProps({
 		// 主色，写入内联样式
-		color: { type: String, default: '#d6d7d9' },
+		color: { type: String, default: 'var(--cu-component-border-base, #d6d7d9)' },
 		// 长度
 		length: { type: String, default: '100%' },
 		// 方向

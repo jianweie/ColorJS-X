@@ -30,9 +30,9 @@
 		// 文字字号
 		textSize: { type: Number, default: 14 },
 		// 文字颜色
-		textColor: { type: String, default: '#909399' },
+		textColor: { type: String, default: 'var(--cu-component-text-muted, #909399)' },
 		// 线条颜色
-		lineColor: { type: String, default: '#dcdfe6' },
+		lineColor: { type: String, default: 'var(--cu-component-border-light, #dcdfe6)' },
 		// 自定义样式对象，写入根节点内联样式
 		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
 		// 自定义类名，追加到根节点 class

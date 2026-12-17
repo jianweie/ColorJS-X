@@ -25,9 +25,9 @@
 		// 文字内容
 		text: { type: String, default: '' },
 		// 背景色
-		bgColor: { type: String, default: '#c0c4cc' },
+		bgColor: { type: String, default: 'var(--cu-component-text-placeholder, #c0c4cc)' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#ffffff' },
+		color: { type: String, default: 'var(--cu-component-white, #ffffff)' },
 		// 字号
 		fontSize: { type: Number, default: 18 },
 		// 图标名称

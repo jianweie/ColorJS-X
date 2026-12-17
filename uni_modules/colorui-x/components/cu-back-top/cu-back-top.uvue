@@ -34,7 +34,7 @@
 		zIndex: { type: Number, default: 9 },
 		// 且 cu-icon 契约只有 name/size/color（Ccu-icon:10-25），无 customStyle 入口 → 声明未消费（同附 D 第 14 条处置）
 		// 图标样式对象
-		iconStyle: { type: Object, default: (): UTSJSONObject => ({ color: '#909399', fontSize: '19px' }) },
+		iconStyle: { type: Object, default: (): UTSJSONObject => ({ color: 'var(--cu-component-text-muted, #909399)', fontSize: '19px' }) },
 		// 自定义样式对象，写入根节点内联样式
 		customStyle: { type: Object, default: (): UTSJSONObject => ({}) },
 		// 自定义类名，追加到根节点 class

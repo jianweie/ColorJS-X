@@ -54,7 +54,7 @@
 		// 标题文字
 		title: { type: String, default: '' },
 		// 背景色
-		bgColor: { type: String, default: '#ffffff' },
+		bgColor: { type: String, default: 'var(--cu-bg-surface, #ffffff)' },
 		// 标题宽度
 		titleWidth: { type: String, default: '400rpx' },
 		// 高度
@@ -62,7 +62,7 @@
 		// 左侧图标尺寸
 		leftIconSize: { type: Number, default: 20 },
 		// 左侧图标颜色
-		leftIconColor: { type: String, default: '#303133' },
+		leftIconColor: { type: String, default: 'var(--cu-component-text-strong, #303133)' },
 		// 是否自动返回
 		autoBack: { type: Boolean, default: false },
 		// 标题样式

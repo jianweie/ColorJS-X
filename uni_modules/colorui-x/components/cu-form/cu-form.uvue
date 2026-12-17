@@ -5,9 +5,6 @@
 </template>
 
 <script setup lang="uts">
-	// 结论：本组件当前是「容器 + 契约声明」形态，12 条 props 中除 customStyle/customClass 外全部声明未消费，不猜实现。
-	// 本组件模板无子组件引用 ⇒ 不需要 import（仓内既有件走显式 import，见 cu-cell:38、cu-button:17；demo 页面对外组件才走 easycom autoscan，pages.json:94-100 实测生效）。
-
 	const props = defineProps({
 		// 绑定模型
 		model: { type: Object, default: (): UTSJSONObject => ({}) },
@@ -38,6 +35,124 @@
 	const rootClass = computed((): string => {
 		return props.customClass
 	})
+
+	const fields = new Map<string, number>()
+	const errors = new Map<string, string>()
+	const validateTick = ref<number>(0)
+
+	function registerField(name: string) {
+		fields.set(name, (fields.get(name) ?? 0) + 1)
+	}
+
+	function clearValidate(name: string = '') {
+		if (name == '') {
+			errors.clear()
+		} else {
+			errors.delete(name)
+		}
+		validateTick.value = validateTick.value + 1
+	}
+
+	function unregisterField(name: string) {
+		const count = fields.get(name) ?? 0
+		if (count > 1) {
+			fields.set(name, count - 1)
+		} else {
+			fields.delete(name)
+			clearValidate(name)
+		}
+	}
+
+	function getFieldError(name: string): string {
+		if (validateTick.value == 0 || props.errorType == 'none' || props.errorType == 'toast') { return '' }
+		return errors.get(name) ?? ''
+	}
+
+	function readProperty(object: any | null, key: string): any | null {
+		if (object instanceof UTSJSONObject) { return object.getAny(key) }
+		// #ifndef APP-ANDROID
+		// Web 与小程序也接受宿主传入的普通对象。
+		if (object != null && typeof object == 'object') { return (object as UTSJSONObject)[key] }
+		// #endif
+		return null
+	}
+
+	function readFieldValue(name: string): any | null {
+		let value: any | null = props.model
+		for (const key of name.split('.')) {
+			value = readProperty(value, key)
+		}
+		return value
+	}
+
+	function ruleError(rule: any | null, value: any | null, name: string): string {
+		const message = readProperty(rule, 'message')
+		const empty = value == null || (typeof value == 'string' && (value as string).trim() == '') || (Array.isArray(value) && (value as Array<any>).length == 0)
+		if (empty) {
+			if (readProperty(rule, 'required') == true) {
+				return typeof message == 'string' && message != '' ? message as string : '请填写' + name
+			}
+			return ''
+		}
+
+		// 文本和数组按长度，数值按大小判断上下限。
+		let measure: number | null = null
+		if (typeof value == 'string') { measure = (value as string).length }
+		if (typeof value == 'number') { measure = value as number }
+		if (Array.isArray(value)) { measure = (value as Array<any>).length }
+		const min = readProperty(rule, 'min')
+		const max = readProperty(rule, 'max')
+		if (measure != null && ((typeof min == 'number' && measure < (min as number)) || (typeof max == 'number' && measure > (max as number)))) {
+			return typeof message == 'string' && message != '' ? message as string : name + '超出允许范围'
+		}
+		return ''
+	}
+
+	function checkField(name: string): string {
+		const rules = readProperty(props.rules, name)
+		const value = readFieldValue(name)
+		if (Array.isArray(rules)) {
+			for (const rule of rules as Array<any>) {
+				const message = ruleError(rule, value, name)
+				if (message != '') { return message }
+			}
+			return ''
+		}
+		return rules == null ? '' : ruleError(rules, value, name)
+	}
+
+	function validateField(name: string): boolean {
+		const message = checkField(name)
+		if (message == '') {
+			clearValidate(name)
+			return true
+		}
+		errors.set(name, message)
+		validateTick.value = validateTick.value + 1
+		if (props.errorType == 'toast') { uni.showToast({ title: message, icon: 'none' }) }
+		return false
+	}
+
+	function validate(): boolean {
+		errors.clear()
+		let firstError = ''
+		fields.forEach((_count: number, name: string) => {
+			const message = checkField(name)
+			if (message != '') {
+				errors.set(name, message)
+				if (firstError == '') { firstError = message }
+			}
+		})
+		if (firstError != '' && props.errorType == 'toast') { uni.showToast({ title: firstError, icon: 'none' }) }
+		validateTick.value = validateTick.value + 1
+		return firstError == ''
+	}
+
+	provide('cu-form-register', registerField)
+	provide('cu-form-unregister', unregisterField)
+	provide('cu-form-error', getFieldError)
+	provide('cu-form-error-version', (): number => validateTick.value)
+	defineExpose({ validate, validateField, clearValidate })
 </script>
 
 <style lang="scss" scoped>

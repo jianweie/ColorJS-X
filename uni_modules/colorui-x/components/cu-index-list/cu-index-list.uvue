@@ -36,9 +36,9 @@
 
 	const props = defineProps({
 		// 未激活态颜色
-		inactiveColor: { type: String, default: '#606266' },
+		inactiveColor: { type: String, default: 'var(--cu-component-text-secondary, #606266)' },
 		// 激活态颜色
-		activeColor: { type: String, default: '#5677fc' },
+		activeColor: { type: String, default: 'var(--cu-component-primary-indigo, #5677fc)' },
 		// Array 型 prop 本仓零先例，默认值工厂与元素类型推断在本仓已多件在用（编译与真机页面均通过，同 cu-subsection 头注）
 		// 索引列表
 		indexList: { type: Array, default: (): string[] => [] },

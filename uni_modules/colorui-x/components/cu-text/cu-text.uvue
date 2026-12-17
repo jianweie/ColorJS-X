@@ -45,7 +45,7 @@
 		// 行数
 		lines: { type: String, default: '' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#303133' },
+		color: { type: String, default: 'var(--cu-component-text-strong, #303133)' },
 		// 尺寸档
 		size: { type: Number, default: 15 },
 		// 透传目标是 u-icon 的 customStyle，而本仓 cu-icon 契约只有 name/size/color 三条（cu-icon.uvue:10-25）→ 声明未消费

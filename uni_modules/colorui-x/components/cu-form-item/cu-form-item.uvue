@@ -25,7 +25,7 @@
 				</view>
 			</view>
 		</view>
-		<slot name="error">
+		<slot name="error" :message="errorMessage">
 			<text v-if="errorMessage != ''" class="cu-form-item__message">{{ errorMessage }}</text>
 		</slot>
 		<view v-if="showLine" class="cu-form-item__line"></view>
@@ -66,8 +66,28 @@
 
 	const emit = defineEmits(['click'])
 
-	// 本仓校验器未接通（见头注）⇒ 这里保留同名本地状态与整条渲染分支，当前恒为空串，接通后由 cu-form 侧写入
-	const errorMessage = ref('')
+	const registerField = inject('cu-form-register') as ((name: string) => void) | null
+	const unregisterField = inject('cu-form-unregister') as ((name: string) => void) | null
+	const getFieldError = inject('cu-form-error') as ((name: string) => string) | null
+	const getErrorVersion = inject('cu-form-error-version') as (() => number) | null
+	let registeredName: string = ''
+
+	function syncField(name: string) {
+		if (name == registeredName) { return }
+		if (registeredName != '' && unregisterField != null) { unregisterField(registeredName) }
+		registeredName = name
+		if (name != '' && registerField != null) { registerField(name) }
+	}
+
+	onMounted(() => syncField(props.prop))
+	watch((): string => props.prop, (name: string) => syncField(name))
+	onUnmounted(() => syncField(''))
+
+	const errorMessage = computed((): string => {
+		if (props.prop == '' || getFieldError == null) { return '' }
+		if (getErrorVersion != null) { getErrorVersion() }
+		return getFieldError(props.prop)
+	})
 
 	const rootClass = computed((): string => {
 		return props.customClass

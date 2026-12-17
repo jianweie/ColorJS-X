@@ -11,11 +11,11 @@
 		// 文字内容
 		text: { type: String, default: '' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#606266' },
+		color: { type: String, default: 'var(--cu-component-text-secondary, #606266)' },
 		// 尺寸档
 		size: { type: Number, default: 14 },
 		// 背景色
-		bgColor: { type: String, default: '#dedede' },
+		bgColor: { type: String, default: 'var(--cu-component-border, #dedede)' },
 		// 高度
 		height: { type: Number, default: 32 },
 		// 自定义样式对象，写入根节点内联样式

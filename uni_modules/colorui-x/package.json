@@ -2,7 +2,7 @@
 	"id": "colorui-x",
 	"name": "colorui-x",
 	"displayName": "ColorUI-X",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"description": "ColorUI 色彩层视觉风格 + 组件语义，重写为 uni-app x（.uvue / uts）的 UI 组件库",
 	"keywords": [
 		"ColorUI",

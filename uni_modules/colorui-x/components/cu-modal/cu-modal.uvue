@@ -44,9 +44,9 @@
 		// 是否显示取消按钮
 		showCancelButton: { type: Boolean, default: false },
 		// 确认按钮颜色
-		confirmColor: { type: String, default: '#2979ff' },
+		confirmColor: { type: String, default: 'var(--cu-component-primary-action, #2979ff)' },
 		// 取消按钮颜色
-		cancelColor: { type: String, default: '#606266' },
+		cancelColor: { type: String, default: 'var(--cu-component-text-secondary, #606266)' },
 		// 按钮是否反向排列
 		buttonReverse: { type: Boolean, default: false },
 		// 缩放比例

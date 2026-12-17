@@ -23,9 +23,9 @@
 		// 指示条
 		indicator: { type: Boolean, default: true },
 		// 指示条颜色
-		indicatorColor: { type: String, default: '#f2f2f2' },
+		indicatorColor: { type: String, default: 'var(--cu-component-control-muted, #f2f2f2)' },
 		// 指示条激活色
-		indicatorActiveColor: { type: String, default: '#3c9cff' },
+		indicatorActiveColor: { type: String, default: 'var(--cu-component-primary-blue, #3c9cff)' },
 		// 指示条样式
 		indicatorStyle: { type: Object, default: (): UTSJSONObject => ({}) },
 		// 自定义样式对象，写入根节点内联样式

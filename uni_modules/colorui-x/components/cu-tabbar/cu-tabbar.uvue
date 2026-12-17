@@ -25,9 +25,9 @@
 		// 层级
 		zIndex: { type: Number, default: 1 },
 		// 激活态颜色
-		activeColor: { type: String, default: '#1989fa' },
+		activeColor: { type: String, default: 'var(--cu-component-primary-brand, #1989fa)' },
 		// 未激活态颜色
-		inactiveColor: { type: String, default: '#7d7e80' },
+		inactiveColor: { type: String, default: 'var(--cu-component-text-muted-strong, #7d7e80)' },
 		// 是否固定定位
 		fixed: { type: Boolean, default: true },
 		// 占位提示文字

@@ -17,9 +17,9 @@
 		// 当前索引
 		current: { type: Number, default: 0 },
 		// 激活态颜色
-		activeColor: { type: String, default: '#3c9cff' },
+		activeColor: { type: String, default: 'var(--cu-component-primary-blue, #3c9cff)' },
 		// 未激活态颜色
-		inactiveColor: { type: String, default: '#303133' },
+		inactiveColor: { type: String, default: 'var(--cu-component-text-strong, #303133)' },
 		// 模式
 		mode: { type: String, default: 'button' },
 		// 字号
@@ -27,7 +27,7 @@
 		// 是否加粗
 		bold: { type: Boolean, default: true },
 		// 背景色
-		bgColor: { type: String, default: '#eeeeef' },
+		bgColor: { type: String, default: 'var(--cu-component-control, #eeeeef)' },
 		// 取图键名
 		keyName: { type: String, default: 'name' },
 		// 自定义样式对象，写入根节点内联样式

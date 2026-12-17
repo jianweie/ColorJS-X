@@ -992,7 +992,7 @@
 	.cu-calendar__month__mark {
 		font-size: 56rpx;
 		color: $cu-border-light;
-		opacity: 0.9;
+		opacity: $cu-component-opacity-mark;
 	}
 
 	.cu-calendar__grid {

@@ -13,9 +13,9 @@
 		// 是否显示
 		show: { type: Boolean, default: true },
 		// 主色，写入内联样式
-		color: { type: String, default: '#909399' },
+		color: { type: String, default: 'var(--cu-component-text-muted, #909399)' },
 		// 文字颜色
-		textColor: { type: String, default: '#909399' },
+		textColor: { type: String, default: 'var(--cu-component-text-muted, #909399)' },
 		// 是否垂直
 		vertical: { type: Boolean, default: false },
 		// 模式

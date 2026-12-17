@@ -402,6 +402,6 @@
 
 	/* ============ 按下态：opacity 0.85 是本仓自定值（沿用 cu-button:218-220 / cu-code:256-258 的同档），不引新色值 ============ */
 	.cu-rate__hit--hover {
-		opacity: 0.85;
+		opacity: $cu-component-opacity-muted;
 	}
 </style>

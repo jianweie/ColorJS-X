@@ -517,7 +517,7 @@
 		background-color: $cu-color-blue;
 	}
 	.cu-cascader__btn--hover {
-		opacity: 0.85;
+		opacity: $cu-component-opacity-muted;
 	}
 	.cu-cascader__btn-text {
 		font-size: $cu-font-size-md;

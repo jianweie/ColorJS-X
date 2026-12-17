@@ -16,6 +16,17 @@
 					:disabled="fieldDisabled"
 					:maxlength="maxlength"
 					:placeholder="placeholder"
+					:placeholder-class="placeholderClass"
+					:placeholder-style="placeholderStyle"
+					:focus="fieldFocus"
+					:confirm-type="confirmType"
+					:confirm-hold="confirmHold"
+					:hold-keyboard="holdKeyboard"
+					:cursor="cursor"
+					:cursor-spacing="cursorSpacing"
+					:selection-start="selectionStart"
+					:selection-end="selectionEnd"
+					:adjust-position="adjustPosition"
 					@focus="onFocus"
 					@blur="onBlur"
 					@confirm="onConfirm"
@@ -43,14 +54,12 @@
 		value: { type: String, default: '' },
 		// 类型
 		type: { type: String, default: 'text' },
-		// 「声明不绑」批次说明：本组件的 fixed / placeholderClass / placeholderStyle / confirmType / confirmHold / holdKeyboard / focus / autoBlur / disableDefaultPadding /
-		// 但「uni-app x 的 input 是否支持该属性」本仓零实测（全仓 grep `<input` → 0 命中）⇒ 一律只声明不绑，待真机逐条复验后再放开（见报告）
 		// 是否固定定位
 		fixed: { type: Boolean, default: false },
 		// 是否禁用
 		disabled: { type: Boolean, default: false },
 		// 禁用态颜色
-		disabledColor: { type: String, default: '#f5f7fa' },
+		disabledColor: { type: String, default: 'var(--cu-component-disabled-surface, #f5f7fa)' },
 		// 是否可清空
 		clearable: { type: Boolean, default: false },
 		// 是否密码输入
@@ -62,7 +71,7 @@
 		// 占位文字类名
 		placeholderClass: { type: String, default: 'input-placeholder' },
 		// 占位文字样式
-		placeholderStyle: { type: String, default: 'color: #c0c4cc' },
+		placeholderStyle: { type: String, default: 'color: var(--cu-component-text-placeholder, #c0c4cc)' },
 		// 是否显示字数统计
 		showWordLimit: { type: Boolean, default: false },
 		// 确认按钮类型
@@ -92,7 +101,7 @@
 		// 字号
 		fontSize: { type: String, default: '30rpx' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#303133' },
+		color: { type: String, default: 'var(--cu-component-text-strong, #303133)' },
 		// 前缀图标
 		prefixIcon: { type: String, default: '' },
 		// 前缀图标样式对象
@@ -145,9 +154,10 @@
 	const fieldDisabled = computed((): boolean => {
 		return props.disabled || props.readonly
 	})
+	const fieldFocus = computed((): boolean => props.focus && !fieldDisabled.value)
 
 	const showClear = computed((): boolean => {
-		return props.clearable && !props.readonly && focused.value && innerValue.value != ''
+		return props.clearable && !fieldDisabled.value && focused.value && innerValue.value != ''
 	})
 
 	const rootClass = computed((): string => {
@@ -170,6 +180,10 @@
 	})
 
 	function onFocus() {
+		if (blurTimerId != 0) {
+			clearTimeout(blurTimerId)
+			blurTimerId = 0
+		}
 		focused.value = true
 		emit('focus')
 	}

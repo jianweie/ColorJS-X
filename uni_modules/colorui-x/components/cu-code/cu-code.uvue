@@ -264,7 +264,7 @@
 
 	/* 按下态：hover-class 只在可点档挂上（分支见 hoverClass）；0.85 沿用 cu-button.uvue 的 --hover 本仓自定值，与禁用态拉开区分度，不引新色值 */
 	.cu-code--hover {
-		opacity: 0.85;
+		opacity: $cu-component-opacity-muted;
 	}
 
 	/* 文字：色与字号必须落在这里，不能指望根节点继承（限制说明第 24 条：view 上挂 color 既不生效也不继承） */

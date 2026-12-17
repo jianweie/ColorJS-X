@@ -23,7 +23,7 @@
 		// 类型
 		type: { type: String, default: 'primary' },
 		// 主色，写入内联样式
-		color: { type: String, default: '#ffffff' },
+		color: { type: String, default: 'var(--cu-component-white, #ffffff)' },
 		// 背景色
 		bgColor: { type: String, default: '' },
 		// 消息内容
